@@ -54,6 +54,7 @@ val buildWebUi = tasks.register<Exec>("buildWebUi") {
     )
     inputs.dir(webUiDir.dir("app"))
     inputs.dir(webUiDir.dir("public"))
+    inputs.dir(rootProject.layout.projectDirectory.dir("app/src/main/res/drawable-nodpi"))
     outputs.dir(webStaticResourcesDir)
 }
 

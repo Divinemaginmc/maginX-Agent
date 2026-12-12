@@ -325,14 +325,19 @@ export function ModelList({ disabled = false, className, onChanged }: ModelListP
             "h-8 min-w-0 justify-start gap-1.5 rounded-full px-2 font-normal text-foreground",
             className,
           )}
+          aria-label={`${t("model_list.title")}: ${currentModelLabel}`}
           disabled={disabled || !currentAssistant}
         >
-          <AIIcon
-            name={currentModel?.modelId ?? "auto"}
-            size={16}
-            className="bg-transparent"
-            imageClassName="h-full w-full"
-          />
+          {currentModel ? (
+            <AIIcon
+              name={currentModel.modelId}
+              size={16}
+              className="bg-transparent"
+              imageClassName="h-full w-full"
+            />
+          ) : (
+            <img src="/maginx.svg" alt="" width="16" height="13" />
+          )}
           <span className="min-w-0 flex-1 truncate text-left">
             {currentModelLabel}
           </span>
@@ -365,7 +370,7 @@ export function ModelList({ disabled = false, className, onChanged }: ModelListP
           <div>
             {sections.length === 0 && favoriteModels.length === 0 ? (
               <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                {t("model_list.empty")}
+                {t(allModels.length ? "model_list.empty" : "model_list.setup")}
               </div>
             ) : (
               <div className="flex min-h-0 flex-col gap-2">

@@ -46,6 +46,7 @@ fun ChatMessageUserAvatar(
                 name = nickname,
                 modifier = Modifier.size(28.dp),
                 value = avatar,
+                fallbackImage = R.drawable.maginx_horizon,
                 loading = false,
             )
         }

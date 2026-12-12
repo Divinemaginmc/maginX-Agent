@@ -513,7 +513,7 @@ private fun MessagePartsBlock(
                                         scope = AssistantAffectScope.USER,
                                         visual = true,
                                     ),
-                                    bubbleColor = MaterialTheme.colorScheme.primaryContainer.copy(
+                                    bubbleColor = MaterialTheme.colorScheme.secondaryContainer.copy(
                                         alpha = settings.displaySetting.bubbleOpacity,
                                     ),
                                     onClick = { onUserMessageClick?.invoke() },
@@ -811,11 +811,11 @@ private fun UserMessageBubble(
     val collapsed = showToggle && !expanded
     Surface(
         modifier = Modifier.animateContentSize(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 5.dp),
         color = bubbleColor,
         onClick = onClick,
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             Box(
                 modifier = Modifier
                     .clipToBounds()

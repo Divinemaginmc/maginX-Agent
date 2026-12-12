@@ -166,6 +166,9 @@ export function useConversationList({
   }, [scheduleListRefresh]);
 
   React.useEffect(() => {
+    // Wait for the initial settings event instead of fetching the list twice,
+    // including once before the connected phone has been unlocked.
+    if (!currentAssistantId) return;
     let active = true;
     const assistantChanged = previousAssistantIdRef.current !== currentAssistantId;
     previousAssistantIdRef.current = currentAssistantId;

@@ -69,7 +69,7 @@ class GitHubReleaseChecker(
             .get()
             .addHeader("Accept", "application/vnd.github+json")
             .addHeader("X-GitHub-Api-Version", "2022-11-28")
-            .addHeader("User-Agent", "rikkahub-agent/${BuildConfig.VERSION_NAME}")
+            .addHeader("User-Agent", "maginx-Agent/${BuildConfig.VERSION_NAME}")
             .build()
         val response = try {
             client.newCall(req).execute()
@@ -150,7 +150,7 @@ class GitHubReleaseChecker(
 
     companion object {
         /** The fork's own repository — releases here are the ones this build can install. */
-        const val DEFAULT_REPO = "wuyhong715/rikkahub-agent-pure"
+        const val DEFAULT_REPO = "Divinemaginmc/Maginx-agent-pure"
     }
 }
 

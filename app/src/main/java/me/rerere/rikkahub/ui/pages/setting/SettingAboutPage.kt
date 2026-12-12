@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -102,11 +100,10 @@ fun SettingAboutPage() {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AsyncImage(
-                            model = R.mipmap.ic_launcher,
+                            model = R.drawable.maginx_mark,
                             contentDescription = stringResource(R.string.accessibility_app_logo),
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .size(150.dp)
+                                .size(108.dp)
                                 .onGloballyPositioned { coordinates ->
                                     val position = coordinates.positionInParent()
                                     val size = coordinates.size
@@ -121,7 +118,7 @@ fun SettingAboutPage() {
                         )
 
                         Text(
-                            text = "RikkaHub",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.displaySmall,
                         )
                     }
@@ -157,21 +154,21 @@ fun SettingAboutPage() {
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
                         item(
-                            onClick = { context.openUrl("https://github.com/wuyhong715/rikkahub-agent-pure/releases/latest") },
+                            onClick = { context.openUrl("https://github.com/wuyhong715/rikkahub-agent-pure") },
                             leadingContent = { Icon(HugeIcons.Earth, null) },
-                            supportingContent = { Text("github.com/wuyhong715/rikkahub-agent-pure/releases/latest") },
-                            headlineContent = { Text(stringResource(R.string.about_page_website)) },
+                            supportingContent = { Text("RikkaHub Agent · Pure") },
+                            headlineContent = { Text(stringResource(R.string.maginx_upstream)) },
                         )
                         item(
-                            onClick = { context.openUrl("https://github.com/wuyhong715/rikkahub-agent-pure") },
+                            onClick = { context.openUrl("https://github.com/Divinemaginmc/Maginx-agent-pure") },
                             leadingContent = { Icon(HugeIcons.Github, null) },
-                            supportingContent = { Text("github.com/wuyhong715/rikkahub-agent-pure") },
+                            supportingContent = { Text("github.com/Divinemaginmc/Maginx-agent-pure") },
                             headlineContent = { Text(stringResource(R.string.about_page_github)) },
                         )
                         item(
-                            onClick = { context.openUrl("https://github.com/wuyhong715/rikkahub-agent-pure/blob/master/LICENSE") },
+                            onClick = { context.openUrl("https://github.com/Divinemaginmc/Maginx-agent-pure/blob/master/LICENSE") },
                             leadingContent = { Icon(HugeIcons.File02, null) },
-                            supportingContent = { Text("github.com/wuyhong715/rikkahub-agent-pure/blob/master/LICENSE") },
+                            supportingContent = { Text("github.com/Divinemaginmc/Maginx-agent-pure/blob/master/LICENSE") },
                             headlineContent = { Text(stringResource(R.string.about_page_license)) },
                         )
                     }

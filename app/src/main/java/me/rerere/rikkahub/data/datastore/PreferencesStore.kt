@@ -522,7 +522,7 @@ class SettingsStore(
                         preferences[SUB_AGENT_DISPATCH_PROFILE] ?: ""
                     )
                 }.getOrDefault(SubAgentDispatchProfile.NEVER),
-                dynamicColor = preferences[DYNAMIC_COLOR] != false,
+                dynamicColor = preferences[DYNAMIC_COLOR] == true,
                 themeId = preferences[THEME_ID] ?: PresetThemes[0].id,
                 customThemes = preferences[CUSTOM_THEMES]?.let { raw ->
                     runCatching { JsonInstant.decodeFromString<List<CustomTheme>>(raw) }.getOrElse {
@@ -990,7 +990,7 @@ class SettingsStore(
 data class Settings(
     @Transient
     val init: Boolean = false,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val themeId: String = PresetThemes[0].id,
     val customThemes: List<CustomTheme> = emptyList(),
     val developerMode: Boolean = false,
@@ -1214,10 +1214,10 @@ data class DisplaySetting(
     val useAppIconStyleLoadingIndicator: Boolean = true,
     /** Null = not chosen yet: follow [useAppIconStyleLoadingIndicator] (see resolveLoadingIndicatorStyle). */
     val loadingIndicatorStyle: LoadingIndicatorStyle? = null,
-    val showUserAvatar: Boolean = true,
+    val showUserAvatar: Boolean = false,
     val showAssistantBubble: Boolean = false,
     val bubbleOpacity: Float = 1.0f,
-    // 简洁布局：扁平顶栏 + 两行输入框。默认关，关时与原来完全一致。
+    // 简洁布局：扁平顶栏 + 可调面板。
     val cleanLayout: Boolean = false,
     // 简洁布局输入框液态玻璃材质。关时为扁平单色卡片。默认开。
     val cleanLayoutGlass: Boolean = true,
@@ -1241,7 +1241,7 @@ data class DisplaySetting(
      * Off restores the old always-`createdAt` behaviour. Default on.
      */
     val showMessageEndTime: Boolean = true,
-    val showTokenUsage: Boolean = true,
+    val showTokenUsage: Boolean = false,
     val showThinkingContent: Boolean = true,
     val autoCloseThinking: Boolean = true,
     // 思考/工具步骤组折叠时尾部保留几步，0 = 只显示一行标题。默认 2 即原来的行为。
@@ -1475,10 +1475,11 @@ internal val DEFAULT_AUTO_ENABLED_SKILLS = setOf("autonomous-agent")
 internal val DEFAULT_ASSISTANTS = listOf(
     Assistant(
         id = DEFAULT_ASSISTANT_ID,
-        name = "",
+        name = "Maginx",
+        useAssistantAvatar = true,
         systemPrompt = "",
         // The agent-core skill bundle (SOUL/HEARTBEAT/TOOLS) ships with the app and is what
-        // teaches every model "you are running on RikkaHub, here are the tools, here is how
+        // teaches every model "you are running on maginx-Agent, here are the tools, here is how
         // to avoid loops". Auto-enabling it on default assistants means new users get an
         // agent-aware model out of the box without having to discover the skill toggle.
         enabledSkills = setOf("agent-core") + DEFAULT_AUTO_ENABLED_SKILLS,

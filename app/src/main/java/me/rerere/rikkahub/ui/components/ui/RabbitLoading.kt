@@ -1,8 +1,11 @@
 package me.rerere.rikkahub.ui.components.ui
 
-import android.graphics.drawable.AnimatedVectorDrawable
-import android.widget.ImageView
-import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,9 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import dev.chrisbanes.haze.HazeState
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.LoadingIndicatorStyle
@@ -126,22 +129,20 @@ fun ChatLoadingIndicator(
 
 @Composable
 private fun AppIconLoadingIndicator(modifier: Modifier) {
-    val primaryColor = MaterialTheme.colorScheme.primary.toArgb()
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            ImageView(context).apply {
-                val drawable = AppCompatResources.getDrawable(context, R.drawable.rabbit) as? AnimatedVectorDrawable
-                setImageDrawable(drawable)
-                drawable?.setTint(primaryColor)
-                drawable?.start()
-            }
+    val transition = rememberInfiniteTransition(label = "replying")
+    val pulse = transition.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(740), RepeatMode.Reverse),
+        label = "maginx-mark",
+    )
+    Image(
+        painter = painterResource(R.drawable.maginx_mark),
+        contentDescription = null,
+        modifier = modifier.graphicsLayer {
+            alpha = pulse.value
+            scaleX = 0.8f + pulse.value * 0.2f
+            scaleY = scaleX
         },
-        update = { imageView ->
-            (imageView.drawable as? AnimatedVectorDrawable)?.apply {
-                setTint(primaryColor)
-                start()
-            }
-        }
     )
 }

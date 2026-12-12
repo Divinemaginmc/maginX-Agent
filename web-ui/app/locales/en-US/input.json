@@ -74,7 +74,9 @@
     "description": "Switch the chat model used by this assistant",
     "search_placeholder": "Search models",
     "empty": "No models available",
-    "favorites": "Favorites"
+    "favorites": "Favorites",
+    "setup": "On your phone, open Settings → Providers and enable a chat model.",
+    "choose": "Pick a model in the chat bar before sending."
   },
   "search": {
     "default_service_label": "Search",
@@ -109,10 +111,158 @@
     "export_conversation": "Export Conversation as Markdown",
     "export_conversation_with_reasoning": "Export Conversation as Markdown (with reasoning)",
     "unsupported_file_skipped": "{{count}} file(s) skipped due to unsupported format",
-    "placeholder_ready": "Type a message...",
+    "placeholder_ready": "Ask Maginx anything...",
     "placeholder_not_ready": "Please select a conversation first",
     "send_hint_enter": "Press Enter to send, Shift + Enter for newline",
     "send_hint_newline": "Press Shift + Enter to send, Enter for newline",
-    "long_text_as_file": "Long text converted to file attachment"
+    "long_text_as_file": "Long text converted to file attachment",
+    "stop": "Stop generating",
+    "send": "Send message",
+    "attach": "Add attachments",
+    "remove": "Remove attachment",
+    "text_file": "Attach text or code",
+    "clipboard": "Paste from clipboard",
+    "clipboard_failed": "Use Paste in the message box to add clipboard text."
+  },
+  "voice": {
+    "start": "Dictate",
+    "stop": "Stop dictating",
+    "listening": "Listening…",
+    "permission": "Allow microphone access in your browser to dictate a message.",
+    "unsupported": "Voice input isn’t available in this browser. Try the microphone on your keyboard.",
+    "failed": "Couldn’t hear you. Check your microphone and connection, then try again."
+  },
+  "mode": {
+    "title": "Response mode",
+    "fast": {
+      "name": "Fast",
+      "description": "Short, direct answers"
+    },
+    "detailed": {
+      "name": "Detailed",
+      "description": "In-depth explanations and examples"
+    },
+    "creative": {
+      "name": "Creative",
+      "description": "Fresh angles and more variety"
+    }
+  },
+  "prompts": {
+    "title": "Prompt starters",
+    "tools": "Tools",
+    "write": {
+      "name": "Write",
+      "title": "Help me write",
+      "items": [
+        {
+          "label": "Draft an email",
+          "text": "Draft a short, friendly email about "
+        },
+        {
+          "label": "Polish my writing",
+          "text": "Make this clearer and more natural while keeping my voice:\n"
+        },
+        {
+          "label": "Try a short story",
+          "text": "Write a short story about a tiny robot that collects sounds."
+        }
+      ]
+    },
+    "ideas": {
+      "name": "Brainstorm",
+      "title": "Brainstorm ideas",
+      "items": [
+        {
+          "label": "Explore a topic",
+          "text": "Give me five fresh ideas for "
+        },
+        {
+          "label": "Find a weekend project",
+          "text": "Suggest five creative weekend projects I can start at home for free."
+        },
+        {
+          "label": "Name a new business",
+          "text": "Brainstorm eight memorable names for a neighborhood coffee shop."
+        }
+      ]
+    },
+    "code": {
+      "name": "Code",
+      "title": "Code with Maginx",
+      "items": [
+        {
+          "label": "Write a function",
+          "text": "Help me write a function that "
+        },
+        {
+          "label": "Debug my code",
+          "text": "Find the bug in this code, explain it and show me a fix:\n"
+        },
+        {
+          "label": "Learn Python",
+          "text": "Explain Python dictionaries with one short working example."
+        }
+      ]
+    },
+    "summary": {
+      "name": "Summarize",
+      "title": "Find the key points",
+      "items": [
+        {
+          "label": "Summarize a text",
+          "text": "Summarize the following in three bullet points:\n"
+        },
+        {
+          "label": "Organize meeting notes",
+          "text": "Extract decisions and action items from these meeting notes:\n"
+        },
+        {
+          "label": "Make an outline",
+          "text": "Turn this text into a short outline with headings:\n"
+        }
+      ]
+    },
+    "plan": {
+      "name": "Plan",
+      "title": "Make a plan",
+      "items": [
+        {
+          "label": "Break down a goal",
+          "text": "Make a step-by-step plan to help me "
+        },
+        {
+          "label": "Organize my week",
+          "text": "Build a weekly routine that balances work, exercise and learning a new skill."
+        },
+        {
+          "label": "Plan a trip",
+          "text": "Plan a two-day itinerary in Tokyo for a first-time visitor on a budget."
+        }
+      ]
+    },
+    "proofread": {
+      "label": "Fix spelling & grammar",
+      "text": "Proofread this and explain any changes:\n"
+    },
+    "translate": {
+      "label": "Translate",
+      "text": "Translate the following into English, keeping the tone natural:\n"
+    },
+    "checklist": {
+      "label": "Create a checklist",
+      "text": "Turn these notes into a checklist of actions:\n"
+    },
+    "simplify": {
+      "label": "Explain simply",
+      "text": "Explain this in plain language for a beginner:\n"
+    },
+    "compare": {
+      "label": "Compare options",
+      "text": "Compare the pros and cons of these options:\n"
+    },
+    "table": {
+      "label": "Make a table",
+      "text": "Organize this information into a clear table:\n"
+    }
   }
 }

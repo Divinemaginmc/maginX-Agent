@@ -27,6 +27,7 @@ export function DocumentPart({ url, fileName, mime }: DocumentPartProps) {
     <a
       className="my-2 inline-flex max-w-full items-center gap-2 rounded-full border border-muted bg-card px-3 py-1.5 text-sm hover:bg-muted/40"
       href={documentUrl}
+      download={__STANDALONE__ ? fileName : undefined}
       rel="noreferrer"
       target="_blank"
     >

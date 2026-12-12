@@ -1,8 +1,8 @@
 {
   "conversations": {
     "meta": {
-      "title": "RikkaHub Web",
-      "description": "RikkaHub web client"
+      "title": "maginx-Agent",
+      "description": "Chat with Maginx, your AI assistant for writing, ideas, code and more."
     },
     "preview": {
       "empty_message": "Empty message",
@@ -27,12 +27,13 @@
       "no_message_title": "No messages yet",
       "no_message_description": "This conversation does not have any messages yet"
     },
-    "welcome_prompt": "How can I help you?",
+    "welcome_prompt": "How can I help you ",
     "user": {
       "default_name": "User"
     },
     "header": {
       "select_conversation": "Select a conversation"
-    }
+    },
+    "today": "today?"
   }
 }

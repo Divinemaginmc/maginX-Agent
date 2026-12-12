@@ -1,88 +1,47 @@
-# Welcome to React Router!
+# maginx-Agent web client
 
-A modern, production-ready template for building full-stack React applications using React Router.
+A React Router SPA with two transports. Both share the composer, chat timeline, history drawer and artwork. Use **Node 22.12+**. The commands below run from the **repository root**.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## Standalone preview (no phone or API key)
 
-## Features
-
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
-
-## Getting Started
-
-### Installation
-
-Install the dependencies:
-
-```bash
-npm install
-```
-
-### Development
-
-Start the development server with HMR:
-
-```bash
-npm run dev
-```
-
-Your application will be available at `http://localhost:5173`.
-
-## Building for Production
-
-Create a production build:
-
-```bash
+```sh
+npm run setup       # installs the pinned web dependencies, CPU runtime and model
+npm run dev         # development server
+# Or, for a preview of the optimized build:
 npm run build
+npm run preview
 ```
 
-## Deployment
+`npm run setup` uses pnpm 10 through npx for the UI, then runs `npm run setup:local`. The latter installs a prebuilt `node-llama-cpp` runtime for the host and reconstructs a verified Qwen3 0.6B GGUF in `web-ui/standalone/.cache/`. Budget ~460 MB of downloads for inference, ~850 MB on disk including the fragments. Remove that ignored directory with the server stopped to uninstall it. Do not commit it or serve it as a web asset.
 
-### Docker Deployment
+- Chat history, folders and branches live in the current browser's IndexedDB. Clearing site data removes them. Export important chats from the **+** menu first.
+- For each reply, the browser posts the selected recent messages and attached text to `/api/local/chat` on the app server. Inference runs on that machine, **not** in the phone browser. The server reuses model weights, not chat state. It streams the reply and cancels on disconnect. This is a single-user development/preview server with no authentication. Keep it on a trusted network; do not expose it as a public production API.
+- **Fast**, **Detailed** and **Creative** tune the same small text model. It does not run Android tools or search the web. Files must be UTF-8 text or source code, up to 12 KB each. Replies and input share a 4,096-token window. Shorten large excerpts if they don't fit. The mic uses the browser's speech recognition when available; that service may send audio to the browser vendor and needs microphone permission and a secure context.
+- The static client alone cannot generate replies. Use the preview command above, not a static file server.
 
-To build and run using Docker:
+## Android companion (no Node model)
 
-```bash
-docker build -t my-app .
+The Android app serves the embedded client and its Ktor API. Open the web server settings on the phone, enable authentication and use the address shown there. This mode uses the phone's assistants, providers, file handling and tool settings. It does not read standalone browser chats.
 
-# Run the container
-docker run -p 3000:3000 my-app
+For UI development against a phone, install the UI only and provide the Android server's origin to Vite:
+
+```sh
+npx --yes pnpm@10.34.10 --dir web-ui install --frozen-lockfile
+MAGINX_PHONE_URL=http://PHONE_LAN_ADDRESS:PORT npm run dev
 ```
 
-The containerized application can be deployed to any platform that supports Docker, including:
+`MAGINX_PHONE_URL` is a server-side development proxy target, not a browser URL. Unset it when switching back to standalone. Gradle runs **`web-ui`'s** `build` script, not the standalone root build. To test just that step:
 
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
+```sh
+npm --prefix web-ui run build   # writes web/src/main/resources/static for Ktor
+npm run typecheck
+npm test                        # no model download required
 ```
 
-## Styling
+Both build modes replace `web-ui/build/client`. Run `npm run build` again before `npm run preview` if you last built the Android client.
 
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting
-experience. You can use whatever CSS framework you prefer.
+## Assets and licenses
 
----
-
-Built with ❤️ using React Router.
+- The folded M is [maginx.svg](public/maginx.svg). `app/brand.ts` imports the same compact WebPs used by [Android](../app/src/main/res/drawable-nodpi). Changing those files also invalidates the Gradle web build.
+- `maginx-sans.woff2` is a Latin subset of the repository's Google Sans Flex. `noto-ui-sc.woff2` is a fallback subset of Noto Sans SC (`@fontsource/noto-sans-sc` 5.3.2, Simplified Chinese, weight 400) covering the Chinese UI strings. Both are licensed under the [SIL OFL 1.1](public/fonts-OFL.txt).
+- Optional model: [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) by Qwen, [Q4_K_M GGUF](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/tree/50968a4468ef4233ed78cd7c3de230dd1d61a56b) by Unsloth, Apache-2.0. The installer uses the five `tripilot-model-qwen-part-*` 0.1.0-alpha.1 data fragments with lifecycle scripts disabled and checks the combined SHA-256 against `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`. Neither weights nor the CPU runtime are included in the APK or browser bundle.

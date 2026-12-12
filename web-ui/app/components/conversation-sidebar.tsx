@@ -8,9 +8,8 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
-  Laptop,
-  Languages,
-  Moon,
+  History,
+  X,
   MoreHorizontal,
   MoveRight,
   Palette,
@@ -21,7 +20,6 @@ import {
   Plus,
   RefreshCw,
   LogOut,
-  Sun,
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -50,6 +48,7 @@ import {
 import { ScrollArea } from "~/components/ui/scroll-area";
 import {
   Sidebar,
+  useSidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
@@ -65,42 +64,20 @@ import {
   useTheme,
   type ColorTheme,
   type CustomThemeCss,
-  type Theme,
 } from "~/components/theme-provider";
+import { Preferences } from "./chat-header";
+import { useActionDialog } from "./action-dialog";
 import { ConversationSearchButton } from "~/components/conversation-search-button";
 import { CustomThemeDialog } from "~/components/custom-theme-dialog";
 import { getAssistantDisplayName } from "~/lib/display";
 import { cn } from "~/lib/utils";
 import { clearWebAuthToken } from "~/services/api";
 import type {
-  AssistantAvatar,
   AssistantProfile,
   AssistantTag,
   ConversationListDto,
   FolderDto,
 } from "~/types";
-
-const THEME_OPTIONS: Array<{
-  value: Theme;
-  labelKey: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  {
-    value: "light",
-    labelKey: "theme_light",
-    icon: Sun,
-  },
-  {
-    value: "dark",
-    labelKey: "theme_dark",
-    icon: Moon,
-  },
-  {
-    value: "system",
-    labelKey: "theme_system",
-    icon: Laptop,
-  },
-];
 
 const COLOR_THEME_OPTIONS: Array<{
   value: ColorTheme;
@@ -131,11 +108,6 @@ const COLOR_THEME_OPTIONS: Array<{
     labelKey: "color_custom",
   },
 ];
-
-const LANGUAGE_OPTIONS = [
-  { value: "zh-CN", label: "简体中文" },
-  { value: "en-US", label: "English" },
-] as const;
 
 type ConversationListItem =
   | { type: "pinned-header" }
@@ -195,8 +167,6 @@ export interface ConversationSidebarProps {
   error: string | null;
   hasMore: boolean;
   loadMore: () => void;
-  userName: string;
-  userAvatar?: AssistantAvatar | null;
   assistants: AssistantProfile[];
   assistantTags: AssistantTag[];
   currentAssistantId: string | null;
@@ -247,6 +217,7 @@ const ConversationListRow = React.memo(
     onDelete,
   }: ConversationListRowProps) => {
     const { t } = useTranslation();
+    const ask = useActionDialog();
     const [menuOpen, setMenuOpen] = React.useState(false);
     const [pendingAction, setPendingAction] = React.useState<string | null>(null);
 
@@ -328,7 +299,7 @@ const ConversationListRow = React.memo(
                   <MoreHorizontal className="size-4" />
                 </SidebarMenuAction>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="start" className="w-48">
+              <DropdownMenuContent side="right" align="start" collisionPadding={10} className="w-56">
                 {onPin && (
                   <DropdownMenuItem
                     disabled={pendingAction !== null}
@@ -388,11 +359,8 @@ const ConversationListRow = React.memo(
                 {onUpdateTitle && (
                   <DropdownMenuItem
                     disabled={pendingAction !== null}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      const nextTitle = window
-                        .prompt(t("conversation_sidebar.edit_title_prompt"), conversation.title)
-                        ?.trim();
+                    onSelect={async () => {
+                      const nextTitle = await ask({ title: t("conversation_sidebar.edit_title_prompt"), initialValue: conversation.title });
                       if (nextTitle == null) {
                         return;
                       }
@@ -525,9 +493,8 @@ const ConversationListRow = React.memo(
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={pendingAction !== null}
-                      onSelect={(event) => {
-                        event.preventDefault();
-                        if (!window.confirm(t("conversation_sidebar.delete_confirm"))) {
+                      onSelect={async () => {
+                        if (!await ask({ title: t("conversation_sidebar.delete_confirm"), destructive: true })) {
                           return;
                         }
                         void runAction(
@@ -556,51 +523,6 @@ const ConversationListRow = React.memo(
   },
 );
 
-function resolveLanguage(language: string): (typeof LANGUAGE_OPTIONS)[number]["value"] {
-  return language.startsWith("zh") ? "zh-CN" : "en-US";
-}
-
-function LanguageSwitcher() {
-  const { i18n } = useTranslation();
-  const currentLanguage = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const currentOption =
-    LANGUAGE_OPTIONS.find((option) => option.value === currentLanguage) ?? LANGUAGE_OPTIONS[0];
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          className="text-foreground"
-          type="button"
-          aria-label={`Language: ${currentOption.label}`}
-          title={`Language: ${currentOption.label}`}
-        >
-          <Languages className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-40" side="top" align="end">
-        <DropdownMenuLabel>Language</DropdownMenuLabel>
-        {LANGUAGE_OPTIONS.map((option) => {
-          const selected = option.value === currentLanguage;
-          return (
-            <DropdownMenuItem
-              key={option.value}
-              onClick={() => {
-                void i18n.changeLanguage(option.value);
-              }}
-            >
-              <span className="flex-1">{option.label}</span>
-              <Check className={selected ? "size-4" : "size-4 opacity-0"} />
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 interface FolderBarProps {
   folders: FolderDto[];
   selectedFolderId: string | null;
@@ -620,36 +542,35 @@ function FolderBar({
 }: FolderBarProps) {
   const { t } = useTranslation();
 
-  const handleCreate = React.useCallback(() => {
+  const ask = useActionDialog();
+  const handleCreate = React.useCallback(async () => {
     if (!onCreate) return;
-    const name = window.prompt(t("conversation_sidebar.folder_name_prompt"))?.trim();
+    const name = await ask({ title: t("conversation_sidebar.folder_name_prompt"), initialValue: "" });
     if (!name) return;
     void onCreate(name).catch((folderError) => {
       console.error("Create folder failed", folderError);
       toast.error(t("conversation_sidebar.folder_create_failed"));
     });
-  }, [onCreate, t]);
+  }, [ask, onCreate, t]);
 
   const handleRename = React.useCallback(
-    (folder: FolderDto) => {
+    async (folder: FolderDto) => {
       if (!onRename) return;
-      const name = window
-        .prompt(t("conversation_sidebar.folder_rename_prompt"), folder.name)
-        ?.trim();
+      const name = await ask({ title: t("conversation_sidebar.folder_rename_prompt"), initialValue: folder.name });
       if (!name || name === folder.name) return;
       void onRename(folder.id, name).catch((folderError) => {
         console.error("Rename folder failed", folderError);
         toast.error(t("conversation_sidebar.folder_rename_failed"));
       });
     },
-    [onRename, t],
+    [ask, onRename, t],
   );
 
   const handleDelete = React.useCallback(
-    (folder: FolderDto) => {
+    async (folder: FolderDto) => {
       if (!onDelete) return;
       if (
-        !window.confirm(t("conversation_sidebar.folder_delete_confirm", { folder: folder.name }))
+        !await ask({ title: t("conversation_sidebar.folder_delete_confirm", { folder: folder.name }), destructive: true })
       ) {
         return;
       }
@@ -658,11 +579,11 @@ function FolderBar({
         toast.error(t("conversation_sidebar.folder_delete_failed"));
       });
     },
-    [onDelete, t],
+    [ask, onDelete, t],
   );
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="folder-tabs flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <button
         type="button"
         onClick={() => onSelect(null)}
@@ -758,8 +679,6 @@ export const ConversationSidebar = React.memo(
     error,
     hasMore,
     loadMore,
-    userName,
-    userAvatar,
     assistants,
     assistantTags,
     currentAssistantId,
@@ -781,8 +700,14 @@ export const ConversationSidebar = React.memo(
     onMoveToFolder,
   }: ConversationSidebarProps) => {
     const { t, i18n } = useTranslation();
-    const { theme, setTheme, colorTheme, setColorTheme, customThemeCss, setCustomThemeCss } =
+    const { setOpenMobile, toggleSidebar } = useSidebar();
+    const { colorTheme, setColorTheme, customThemeCss, setCustomThemeCss } =
       useTheme();
+
+    const chooseChat = React.useCallback((id: string) => {
+      setOpenMobile(false);
+      onSelect(id);
+    }, [onSelect, setOpenMobile]);
 
     const [pickerOpen, setPickerOpen] = React.useState(false);
     const [customThemeOpen, setCustomThemeOpen] = React.useState(false);
@@ -791,10 +716,6 @@ export const ConversationSidebar = React.memo(
     const [switchError, setSwitchError] = React.useState<string | null>(null);
     const [showBackToTop, setShowBackToTop] = React.useState(false);
 
-    const currentTheme = theme;
-    const currentThemeOption =
-      THEME_OPTIONS.find((option) => option.value === currentTheme) ?? THEME_OPTIONS[2];
-    const CurrentThemeIcon = currentThemeOption.icon;
     const currentColorThemeOption =
       COLOR_THEME_OPTIONS.find((option) => option.value === colorTheme) ?? COLOR_THEME_OPTIONS[0];
 
@@ -888,41 +809,27 @@ export const ConversationSidebar = React.memo(
 
     return (
       <Sidebar collapsible="offcanvas" variant="sidebar">
-        <SidebarHeader>
-          <div className="flex items-center gap-3 rounded-lg px-2.5 py-2.5">
-            <UIAvatar
-              size="default"
-              name={userName}
-              avatar={userAvatar}
-              className="ring-1 ring-sidebar-border/70"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium leading-none">{userName}</div>
-              <div className="mt-1 truncate text-xs text-muted-foreground">
-                {t("conversation_sidebar.welcome_back")}
-              </div>
-            </div>
-          </div>
+        <SidebarHeader className="drawer-head">
+          <History size={21} /> {t("maginx.history")}
+          <button type="button" aria-label={t("maginx.cancel")} onClick={toggleSidebar}><X size={19} /></button>
         </SidebarHeader>
         <SidebarContent className="min-h-0">
           <SidebarGroup>
-            <div className="space-y-1">
+            <div className="drawer-actions">
               <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start"
-                onClick={onCreateConversation}
+                className="drawer-new"
+                onClick={() => { setOpenMobile(false); onCreateConversation?.(); }}
               >
                 <Plus className="size-4" />
                 {t("conversation_sidebar.new_conversation")}
               </Button>
 
-              <ConversationSearchButton onSelect={onSelect} />
+              <ConversationSearchButton onSelect={chooseChat} />
             </div>
           </SidebarGroup>
 
           <SidebarGroup className="flex min-h-0 flex-1 flex-col">
-            <SidebarGroupLabel>{t("conversation_sidebar.conversations")}</SidebarGroupLabel>
+            <SidebarGroupLabel>{t("maginx.folders")}</SidebarGroupLabel>
             {onSelectFolder && (
               <FolderBar
                 folders={folders}
@@ -987,7 +894,7 @@ export const ConversationSidebar = React.memo(
                       isActive={item.id === activeId}
                       assistants={assistants}
                       folders={folders}
-                      onSelect={onSelect}
+                      onSelect={chooseChat}
                       onPin={onPin}
                       onRegenerateTitle={onRegenerateTitle}
                       onMoveToAssistant={onMoveToAssistant}
@@ -1017,7 +924,7 @@ export const ConversationSidebar = React.memo(
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
-          <Dialog
+          {!__STANDALONE__ && <Dialog
             open={pickerOpen}
             onOpenChange={(open) => {
               setPickerOpen(open);
@@ -1049,7 +956,7 @@ export const ConversationSidebar = React.memo(
                 )}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[80svh] max-w-xl overflow-hidden p-0">
+            <DialogContent className="max-h-[80svh] max-w-xl overflow-y-auto p-0" aria-describedby={undefined}>
               <DialogHeader className="border-b px-6 py-4">
                 <DialogTitle>{t("conversation_sidebar.select_assistant")}</DialogTitle>
               </DialogHeader>
@@ -1118,7 +1025,7 @@ export const ConversationSidebar = React.memo(
                 </ScrollArea>
               </div>
             </DialogContent>
-          </Dialog>
+          </Dialog>}
 
           <CustomThemeDialog
             open={customThemeOpen}
@@ -1142,53 +1049,10 @@ export const ConversationSidebar = React.memo(
               </Button>
             )}
 
-            <LanguageSwitcher />
-
+            <Preferences drawer />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  className="text-foreground"
-                  type="button"
-                  aria-label={t("conversation_sidebar.theme_mode_label", {
-                    label: t(`conversation_sidebar.${currentThemeOption.labelKey}`),
-                  })}
-                  title={t("conversation_sidebar.theme_mode_label", {
-                    label: t(`conversation_sidebar.${currentThemeOption.labelKey}`),
-                  })}
-                >
-                  <CurrentThemeIcon className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-44" side="top" align="end">
-                <DropdownMenuLabel>{t("conversation_sidebar.theme_mode")}</DropdownMenuLabel>
-                {THEME_OPTIONS.map((option) => {
-                  const selected = option.value === currentTheme;
-                  const ThemeOptionIcon = option.icon;
-                  return (
-                    <DropdownMenuItem
-                      key={option.value}
-                      onClick={() => {
-                        setTheme(option.value);
-                      }}
-                    >
-                      <ThemeOptionIcon className="size-4" />
-                      <span className="flex-1">{t(`conversation_sidebar.${option.labelKey}`)}</span>
-                      <Check className={selected ? "size-4" : "size-4 opacity-0"} />
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  className="text-foreground"
-                  type="button"
+                <Button variant="outline" size="icon-sm" className="text-foreground" type="button"
                   aria-label={t("conversation_sidebar.theme_color_label", {
                     label: t(`conversation_sidebar.${currentColorThemeOption.labelKey}`),
                   })}
@@ -1226,14 +1090,6 @@ export const ConversationSidebar = React.memo(
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <a
-              href="https://rikka-ai.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-auto text-xs font-normal text-foreground/80 hover:text-foreground transition-colors"
-            >
-              RikkaHub
-            </a>
           </div>
         </SidebarFooter>
       </Sidebar>

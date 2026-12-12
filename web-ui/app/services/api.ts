@@ -1,5 +1,7 @@
 import ky, { type Options, HTTPError } from "ky";
 
+import { attachText, localDelete, localGet, localPost, subscribeLocal } from "./local-chat";
+
 interface ErrorResponse {
   error: string;
   code: number;
@@ -148,6 +150,7 @@ export function appendWebAuthQuery(url: string): string {
  */
 const api = {
   async get<T>(url: string, options?: Options): Promise<T> {
+    if (__STANDALONE__) return localGet(url, options) as Promise<T>;
     try {
       return await kyInstance.get(url, options).json<T>();
     } catch (error) {
@@ -155,6 +158,7 @@ const api = {
     }
   },
   async post<T>(url: string, data?: unknown, options?: Options): Promise<T> {
+    if (__STANDALONE__) return localPost(url, data) as Promise<T>;
     try {
       return await kyInstance.post(url, { ...options, json: data }).json<T>();
     } catch (error) {
@@ -162,6 +166,7 @@ const api = {
     }
   },
   async postMultipart<T>(url: string, formData: FormData, options?: Options): Promise<T> {
+    if (__STANDALONE__) return attachText(formData) as Promise<T>;
     try {
       return await kyInstance.post(url, { ...options, body: formData }).json<T>();
     } catch (error) {
@@ -183,6 +188,7 @@ const api = {
     }
   },
   async delete<T>(url: string, options?: Options): Promise<T> {
+    if (__STANDALONE__) return localDelete(url) as Promise<T>;
     try {
       return await kyInstance.delete(url, options).json<T>();
     } catch (error) {
@@ -218,6 +224,7 @@ async function sse<T>(
   callbacks: SSECallbacks<T>,
   options?: Options & { signal?: AbortSignal },
 ): Promise<void> {
+  if (__STANDALONE__) return subscribeLocal(url, callbacks, options?.signal ?? undefined);
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
   try {

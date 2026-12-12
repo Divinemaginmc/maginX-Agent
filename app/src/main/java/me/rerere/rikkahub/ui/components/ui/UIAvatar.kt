@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import java.security.MessageDigest
 import kotlin.math.abs
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +57,7 @@ import me.rerere.common.android.appTempFolder
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Edit03
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.DEFAULT_ASSISTANT_ID
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
@@ -106,6 +109,7 @@ fun UIAvatar(
      * when [value] is [Avatar.Dummy]. Null keeps the generated letter/gradient avatar.
      */
     modelIconName: String? = null,
+    fallbackImage: Int? = null,
 ) {
     val filesManager: FilesManager = koinInject()
     val context = LocalContext.current
@@ -192,7 +196,9 @@ fun UIAvatar(
                     }
 
                     is Avatar.Dummy -> {
-                        if (modelIconName != null) {
+                        if (fallbackImage != null) {
+                            Image(painterResource(fallbackImage), null, modifier = Modifier.fillMaxSize())
+                        } else if (modelIconName != null) {
                             AutoAIIconFill(
                                 name = modelIconName,
                                 modifier = Modifier.fillMaxSize(),
@@ -357,7 +363,7 @@ fun UIAvatar(
 }
 
 /**
- * Avatar for an assistant. When the assistant carries no picture of its own (the default
+ * Avatar for an assistant. Maginx uses the orb. When another assistant carries no picture (the default
  * [Avatar.Dummy]) and a model can be resolved — its own chat model, or the global default — the
  * model's brand icon stands in for it, so a fresh assistant looks like the model it runs on
  * instead of a generated letter. A real picture/emoji avatar always wins.
@@ -398,6 +404,7 @@ fun AssistantAvatar(
         onUpdate = onUpdate,
         onClick = onClick,
         modelIconName = modelIconName,
+        fallbackImage = if (assistant.id == DEFAULT_ASSISTANT_ID) R.drawable.maginx_orb else null,
     )
 }
 

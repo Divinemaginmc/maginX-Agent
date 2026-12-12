@@ -18,6 +18,8 @@ import {
   Zap,
 } from "lucide-react";
 
+import { useActionDialog } from "../action-dialog";
+import { toast } from "sonner";
 import { useSettingsStore } from "~/stores";
 import type {
   AssistantProfile,
@@ -249,6 +251,7 @@ const ChatMessageActionsRow = React.memo(({
   onFork?: (messageId: string) => void | Promise<void>;
 }) => {
   const { t } = useTranslation("message");
+  const ask = useActionDialog();
   const [regenerating, setRegenerating] = React.useState(false);
   const [switchingBranch, setSwitchingBranch] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -260,8 +263,9 @@ const ChatMessageActionsRow = React.memo(({
 
     try {
       await copyTextToClipboard(text);
+      toast.success(t("chat_message.copied"));
     } catch {
-      // Ignore copy failures to keep action row interaction uninterrupted.
+      toast.error(t("chat_message.copy_failed"));
     }
   }, [message.parts, t]);
 
@@ -269,17 +273,19 @@ const ChatMessageActionsRow = React.memo(({
     if (!onRegenerate) return;
 
     if (message.role === "USER") {
-      const confirmed = window.confirm(t("chat_message.regenerate_from_user_confirm"));
+      const confirmed = await ask({ title: t("chat_message.regenerate_from_user_confirm"), confirmLabel: t("chat_message.regenerate") });
       if (!confirmed) return;
     }
 
     setRegenerating(true);
     try {
       await onRegenerate(message.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("common:conversation_sidebar.action_failed_retry"));
     } finally {
       setRegenerating(false);
     }
-  }, [message.id, message.role, onRegenerate, t]);
+  }, [ask, message.id, message.role, onRegenerate, t]);
 
   const handleSwitchBranch = React.useCallback(
     async (selectIndex: number) => {
@@ -290,26 +296,34 @@ const ChatMessageActionsRow = React.memo(({
       setSwitchingBranch(true);
       try {
         await onSelectBranch(node.id, selectIndex);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t("common:conversation_sidebar.action_failed_retry"));
       } finally {
         setSwitchingBranch(false);
       }
     },
-    [node.id, node.messages.length, node.selectIndex, onSelectBranch],
+    [node.id, node.messages.length, node.selectIndex, onSelectBranch, t],
   );
 
   const handleDelete = React.useCallback(async () => {
     if (!onDelete) return;
 
-    const confirmed = window.confirm(t("chat_message.delete_confirm"));
+    const deleteVersion = __STANDALONE__ && node.messages.length > 1;
+    const confirmed = await ask({
+      title: t(deleteVersion ? "chat_message.delete_version" : "chat_message.delete_confirm"),
+      destructive: true,
+    });
     if (!confirmed) return;
 
     setDeleting(true);
     try {
       await onDelete(message.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("common:conversation_sidebar.action_failed_retry"));
     } finally {
       setDeleting(false);
     }
-  }, [message.id, onDelete, t]);
+  }, [ask, message.id, node.messages.length, onDelete, t]);
 
   const handleFork = React.useCallback(async () => {
     if (!onFork) return;
@@ -317,10 +331,12 @@ const ChatMessageActionsRow = React.memo(({
     setForking(true);
     try {
       await onFork(message.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("common:conversation_sidebar.action_failed_retry"));
     } finally {
       setForking(false);
     }
-  }, [message.id, onFork]);
+  }, [message.id, onFork, t]);
 
   const canSwitchBranch = Boolean(onSelectBranch) && node.messages.length > 1;
   const canEdit =
@@ -439,7 +455,7 @@ const ChatMessageActionsRow = React.memo(({
             <FileDown className="size-3.5" />
             {t("chat_message.export_markdown")}
           </DropdownMenuItem>
-          <DropdownMenuItem
+          {!__STANDALONE__ && <DropdownMenuItem
             onSelect={() => {
               const content = convertMessageToMarkdown(message, true);
               downloadMarkdown(content, `message-${message.id}.md`);
@@ -447,7 +463,7 @@ const ChatMessageActionsRow = React.memo(({
           >
             <FileDown className="size-3.5" />
             {t("chat_message.export_markdown_with_reasoning")}
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
           {onFork && (
             <DropdownMenuItem
               disabled={actionDisabled}

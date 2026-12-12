@@ -1,7 +1,9 @@
 package me.rerere.rikkahub.ui.pages.gettingstarted
 
-import androidx.compose.foundation.background
 import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,9 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.tools.LocalToolOption
@@ -40,24 +45,17 @@ import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.permissions.PermissionInventory
 import me.rerere.rikkahub.data.permissions.isAggressive
 import me.rerere.rikkahub.data.permissions.keepAliveVendorOf
+import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.hooks.writeBooleanPreference
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 
-/** Preference key: once the user has seen (or dismissed) the first-run guide, never show it again. */
-const val GETTING_STARTED_SEEN_KEY = "getting_started_seen"
-
 enum class GettingStartedStep { Model, Tools, Permissions, Workspace }
 
-/**
- * A model is "configured" when at least one enabled provider carries at least one model.
- * That is exactly what the user sees after pasting an API key: the provider light flips on
- * and its model list stops being empty.
- */
+/** Only enabled chat models appear in the chat picker's list. */
 fun Settings.hasConfiguredModel(): Boolean =
-    providers.any { it.enabled && it.models.isNotEmpty() }
+    providers.any { provider -> provider.enabled && provider.models.any { it.type == ModelType.CHAT } }
 
 /**
  * Pure Kotlin so it can be unit-tested on the JVM — the caller supplies [deniedPermissions]
@@ -73,12 +71,7 @@ fun evaluateGettingStartedSteps(settings: Settings, deniedPermissions: Int): Map
         GettingStartedStep.Workspace to settings.assistants.any { it.workspaceId != null },
     )
 
-/**
- * First-run guide. The stock RikkaHub opens straight into an empty chat with no model, no
- * tools and no permissions — so the single most common complaint is "I installed it and
- * don't know what to do". This page turns that dead end into an ordered, tappable checklist
- * that points at the exact setting each capability lives in.
- */
+/** Opened on demand from chat, never pushed over an incoming share or an existing draft. */
 @Composable
 fun GettingStartedPage() {
     val settings = LocalSettings.current
@@ -105,15 +98,11 @@ fun GettingStartedPage() {
     // else the tip is noise, so gate it on the vendor.
     val keepAliveVendor = keepAliveVendorOf(Build.MANUFACTURER, Build.BRAND)
 
-    fun finish() {
-        ctx.writeBooleanPreference(GETTING_STARTED_SEEN_KEY, true)
-        nav.popBackStack()
-    }
-
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.getting_started_title)) },
+                navigationIcon = { BackButton() },
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
             )
@@ -138,6 +127,26 @@ fun GettingStartedPage() {
                     done = steps[GettingStartedStep.Model] == true,
                     onAction = { nav.navigate(Screen.SettingProvider) },
                 )
+            }
+
+            // Shortcuts go to the existing provider editor, never auto-enable or download a model.
+            if (steps[GettingStartedStep.Model] != true) {
+                item(key = "on-device") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        settings.providers.forEach { provider ->
+                            val label = when (provider) {
+                                is ProviderSetting.LiteRtLocal -> "LiteRT"
+                                is ProviderSetting.LlamaCppLocal -> "llama.cpp"
+                                else -> null
+                            }
+                            if (label != null) {
+                                TextButton(onClick = { nav.navigate(Screen.SettingProviderDetail(provider.id.toString())) }) {
+                                    Text(label)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item(key = "step-tools") {
@@ -177,22 +186,11 @@ fun GettingStartedPage() {
             }
 
             item(key = "actions") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Button(
+                    onClick = { nav.popBackStack() },
+                    modifier = Modifier.fillMaxWidth().padding(4.dp),
                 ) {
-                    Button(
-                        onClick = { finish() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.getting_started_finish))
-                    }
-                    TextButton(onClick = { finish() }) {
-                        Text(stringResource(R.string.getting_started_later))
-                    }
+                    Text(stringResource(R.string.getting_started_finish))
                 }
             }
         }
@@ -205,10 +203,11 @@ private fun IntroCard(done: Int, total: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(24.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        Image(painterResource(R.drawable.maginx_mark), null, modifier = Modifier.size(44.dp))
         Text(
             stringResource(R.string.getting_started_intro_title),
             style = MaterialTheme.typography.titleMedium,
@@ -239,7 +238,8 @@ private fun StepCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(20.dp))
+            .clickable(onClick = onAction)
             .padding(16.dp),
         verticalAlignment = Alignment.Top,
     ) {

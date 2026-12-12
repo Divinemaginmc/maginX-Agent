@@ -25,8 +25,10 @@ class GettingStartedTest {
     ) = Settings(providers = providers, assistants = assistants)
 
     @Test
-    fun `model step is done only when an enabled provider carries a model`() {
+    fun `model step is done only when an enabled provider carries a chat model`() {
         assertFalse(settings().hasConfiguredModel())
+        val images = ProviderSetting.OpenAI(name = "Images", models = listOf(chatModel().copy(type = ModelType.IMAGE)))
+        assertFalse(settings(providers = listOf(images)).hasConfiguredModel())
 
         assertTrue(
             settings(

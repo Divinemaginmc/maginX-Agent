@@ -5,7 +5,11 @@
   "scripts": {
     "build": "react-router build && tsx copy.ts",
     "dev": "react-router dev",
-    "start": "react-router-serve ./build/server/index.js",
+    "setup:local": "node standalone/install.mjs",
+    "build:standalone": "react-router build --mode standalone",
+    "preview": "vite preview --outDir build/client",
+    "start": "npm run preview",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "react-router typegen && tsc",
     "lint": "oxlint app --fix",
     "fmt": "oxfmt app",

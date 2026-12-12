@@ -63,7 +63,7 @@ class UpdateChecker(
                     .get()
                     .addHeader(
                         "User-Agent",
-                        "RikkaHub $currentVersionName #${BuildConfig.VERSION_CODE}"
+                        "maginx-Agent $currentVersionName #${BuildConfig.VERSION_CODE}"
                     )
                     .build()
             ).await()

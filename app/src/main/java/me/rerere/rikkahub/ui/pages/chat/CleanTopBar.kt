@@ -59,7 +59,7 @@ import org.koin.androidx.compose.koinViewModel
  * Flat: no title plate, no glass discs behind the buttons. The conversation title is one line
  * and, like the regular bar, a small grey subtitle under it reads "model / N tokens"
  * (same token aggregation as the regular bar, see [conversationUsedTokens]). Only the
- * model name may ellipsize; the token count is its own text and always shows,
+ * model name may ellipsize; the token count is its own text when enabled,
  * compacted per locale ([cleanTopBarTokenText]). Taps do the same as the regular bar: the title
  * renames, the buttons open the drawer, toggle the preview list and start a new chat. The
  * buttons are a size smaller than the regular bar's ([CLEAN_TOP_BAR_BUTTON_DP] touch,
@@ -124,10 +124,6 @@ internal fun CleanTopBar(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 if (model != null) {
-                    val usedTokens = remember(turnFooters, conversation) {
-                        conversationUsedTokens(turnFooters, conversation)
-                    }
-                    val locale = LocalConfiguration.current.locales[0]
                     val style = MaterialTheme.typography.labelSmall
                     val color = MaterialTheme.colorScheme.onSurfaceVariant
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,17 +135,23 @@ internal fun CleanTopBar(
                             color = color,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        Text(
-                            text = cleanTopBarTokenText(
-                                usedTokens = usedTokens,
-                                chinese = isChineseLocale(locale),
-                                traditional = isTraditionalChineseLocale(locale),
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            style = style,
-                            color = color,
-                        )
+                        if (settings.displaySetting.showTokenUsage) {
+                            val usedTokens = remember(turnFooters, conversation) {
+                                conversationUsedTokens(turnFooters, conversation)
+                            }
+                            val locale = LocalConfiguration.current.locales[0]
+                            Text(
+                                text = cleanTopBarTokenText(
+                                    usedTokens = usedTokens,
+                                    chinese = isChineseLocale(locale),
+                                    traditional = isTraditionalChineseLocale(locale),
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = style,
+                                color = color,
+                            )
+                        }
                     }
                 }
             }

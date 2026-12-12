@@ -340,6 +340,7 @@ fun ChatDrawerContent(
                     UIAvatar(
                         name = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
                         value = settings.displaySetting.userAvatar,
+                        fallbackImage = R.drawable.maginx_horizon,
                         onUpdate = { newAvatar ->
                             vm.updateSettings(
                                 settings.copy(

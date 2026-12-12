@@ -15,7 +15,7 @@
     "regenerate_title": "Regenerate title",
     "regenerate_title_success": "Title regeneration requested",
     "regenerate_title_failed": "Failed to regenerate title",
-    "edit_title": "Edit title manually",
+    "edit_title": "Rename",
     "edit_title_prompt": "Enter a new title",
     "title_empty": "Title cannot be empty",
     "title_updated": "Title updated",
@@ -63,10 +63,10 @@
     "edit_custom_css": "Edit custom CSS",
     "custom_theme_saved": "Custom theme saved",
     "welcome_back": "Welcome back",
-    "new_conversation": "New conversation",
-    "conversations": "Conversations",
+    "new_conversation": "New chat",
+    "conversations": "History",
     "loading": "Loading...",
-    "no_conversations": "No conversations yet",
+    "no_conversations": "Your conversations will appear here.",
     "pinned": "Pinned",
     "back_to_top": "Back to top",
     "select_assistant": "Select assistant",
@@ -76,7 +76,7 @@
     "no_assistants_by_tag": "No assistants match the selected tags"
   },
   "conversation_search": {
-    "search_conversations": "Search conversations",
+    "search_conversations": "Search chats",
     "search_failed": "Search failed",
     "input_placeholder": "Search message content...",
     "searching": "Searching...",
@@ -112,12 +112,26 @@
     "load_more": "Loading more..."
   },
   "web_auth_gate": {
-    "title": "Web API is locked",
-    "description": "Enter your access password to continue using the embedded web client.",
+    "title": "Connect to your phone",
+    "description": "Enter the access password from Web Server settings in maginx-Agent on your Android device.",
     "password_placeholder": "Access password",
     "password_required": "Please enter your access password.",
     "unlock": "Unlock",
     "unlocking": "Unlocking...",
     "unlock_failed": "Failed to unlock Web API access."
+  },
+  "maginx": {
+    "folders": "Folders",
+    "source": "Source code",
+    "settings": "Settings",
+    "history": "Chat history",
+    "new_chat": "New chat",
+    "send_on_enter": "Send with Enter",
+    "storage": "Chats are stored in this browser. Messages and text attachments are sent to the app server for replies.",
+    "phone": "Chats are handled by your connected Android device.",
+    "disclaimer": "Maginx can make mistakes. Check important info.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "confirm_delete": "Delete"
   }
 }

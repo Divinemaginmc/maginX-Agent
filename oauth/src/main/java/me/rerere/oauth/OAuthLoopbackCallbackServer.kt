@@ -241,7 +241,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_success_hint,
-            "You can close this tab and return to RikkaHub.",
+            "You can close this tab and return to maginx-Agent.",
         ),
     )
 
@@ -255,7 +255,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_error_hint,
-            "Close this tab and try again from RikkaHub.",
+            "Close this tab and try again from maginx-Agent.",
         ),
     )
 
@@ -272,7 +272,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_invalid_hint,
-            "Return to RikkaHub and start the authorization again.",
+            "Return to maginx-Agent and start the authorization again.",
         ),
     )
 
@@ -289,7 +289,7 @@ class OAuthLoopbackCallbackServer(
         ),
         hint = localizedString(
             R.string.oauth_callback_handled_hint,
-            "You can safely close this tab and return to RikkaHub.",
+            "You can safely close this tab and return to maginx-Agent.",
         ),
     )
 
@@ -321,27 +321,27 @@ class OAuthLoopbackCallbackServer(
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
               <meta name="color-scheme" content="light dark">
-              <title>$safeTitle · RikkaHub</title>
+              <title>$safeTitle · maginx-Agent</title>
               <style>
                 :root {
                   color-scheme: light dark;
                   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-                  --page: #ffffff;
-                  --text: #202124;
-                  --muted: #5f6368;
-                  --border: #dadce0;
+                  --page: #fcfdff;
+                  --text: #151928;
+                  --muted: #5d6780;
+                  --border: #dfe5f3;
                 }
                 @media (prefers-color-scheme: dark) {
                   :root {
-                    --page: #202124;
-                    --text: #f1f3f4;
-                    --muted: #bdc1c6;
-                    --border: #3c4043;
+                    --page: #0e111b;
+                    --text: #f1f4ff;
+                    --muted: #a5afc6;
+                    --border: #303852;
                   }
                 }
                 * { box-sizing: border-box; }
                 body {
-                  --accent: #1a73e8;
+                  --accent: #345ff5;
                   min-height: 100vh;
                   min-height: 100svh;
                   margin: 0;
@@ -410,7 +410,7 @@ class OAuthLoopbackCallbackServer(
             </head>
             <body class="$tone">
               <main role="status" aria-live="polite">
-                <p class="brand">RikkaHub</p>
+                <p class="brand">maginx-Agent</p>
                 <div class="status">
                   <div class="icon" aria-hidden="true">$symbol</div>
                   <h1>$safeTitle</h1>

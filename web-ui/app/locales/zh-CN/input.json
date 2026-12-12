@@ -74,7 +74,9 @@
     "description": "切换当前助手使用的聊天模型",
     "search_placeholder": "搜索模型",
     "empty": "没有可用模型",
-    "favorites": "收藏"
+    "favorites": "收藏",
+    "setup": "请在手机上打开设置 → 模型提供商，启用一个聊天模型。",
+    "choose": "请在聊天栏选择模型后再发送。"
   },
   "search": {
     "default_service_label": "搜索",
@@ -109,10 +111,158 @@
     "export_conversation": "导出会话为 Markdown",
     "export_conversation_with_reasoning": "导出会话为 Markdown（含推理过程）",
     "unsupported_file_skipped": "{{count}} 个文件因格式不支持已被跳过",
-    "placeholder_ready": "输入消息...",
+    "placeholder_ready": "问问 Maginx…",
     "placeholder_not_ready": "请先选择会话",
     "send_hint_enter": "按 Enter 发送，Shift + Enter 换行",
     "send_hint_newline": "按 Shift + Enter 发送，Enter 换行",
-    "long_text_as_file": "长文本已转为文件附件"
+    "long_text_as_file": "长文本已转为文件附件",
+    "stop": "停止生成",
+    "send": "发送消息",
+    "attach": "添加附件",
+    "remove": "移除附件",
+    "text_file": "添加文本或代码文件",
+    "clipboard": "粘贴文本",
+    "clipboard_failed": "请在输入框内粘贴文字。"
+  },
+  "voice": {
+    "start": "语音输入",
+    "stop": "结束语音输入",
+    "listening": "正在听…",
+    "permission": "请允许麦克风权限后重试。",
+    "unsupported": "当前浏览器不支持语音输入，请尝试使用键盘上的麦克风。",
+    "failed": "未能识别语音，请重试。"
+  },
+  "mode": {
+    "title": "回答模式",
+    "fast": {
+      "name": "快速",
+      "description": "简洁、直奔主题"
+    },
+    "detailed": {
+      "name": "详细",
+      "description": "深入分析并提供示例"
+    },
+    "creative": {
+      "name": "创意",
+      "description": "从不同的角度提供灵感"
+    }
+  },
+  "prompts": {
+    "title": "快捷提示",
+    "tools": "工具",
+    "write": {
+      "name": "写作",
+      "title": "写作助手",
+      "items": [
+        {
+          "label": "写一封邮件",
+          "text": "帮我写一封友善简洁的邮件，主题是："
+        },
+        {
+          "label": "润色文字",
+          "text": "请帮我润色以下文字，使其更清晰自然：\n"
+        },
+        {
+          "label": "写故事",
+          "text": "写一个短篇故事，主角是一个收集声音的机器人。"
+        }
+      ]
+    },
+    "ideas": {
+      "name": "灵感",
+      "title": "头脑风暴",
+      "items": [
+        {
+          "label": "一起构思",
+          "text": "帮我想五个有创意的点子，主题是："
+        },
+        {
+          "label": "周末活动",
+          "text": "推荐五个适合在家完成的创意周末项目。"
+        },
+        {
+          "label": "取名字",
+          "text": "为一家社区咖啡馆想八个有趣的名字。"
+        }
+      ]
+    },
+    "code": {
+      "name": "代码",
+      "title": "编程助手",
+      "items": [
+        {
+          "label": "编写函数",
+          "text": "帮我编写一个函数："
+        },
+        {
+          "label": "调试代码",
+          "text": "请检查这段代码并解释如何修复问题：\n"
+        },
+        {
+          "label": "学习 Python",
+          "text": "用简单的代码示例向我解释 Python 的字典。"
+        }
+      ]
+    },
+    "summary": {
+      "name": "总结",
+      "title": "提取重点",
+      "items": [
+        {
+          "label": "总结文本",
+          "text": "用三点总结下面的内容：\n"
+        },
+        {
+          "label": "整理笔记",
+          "text": "从以下会议记录中提取决定和待办事项：\n"
+        },
+        {
+          "label": "制作提纲",
+          "text": "请将以下文字整理成简明提纲：\n"
+        }
+      ]
+    },
+    "plan": {
+      "name": "计划",
+      "title": "制定计划",
+      "items": [
+        {
+          "label": "分解目标",
+          "text": "为以下目标制定分步计划："
+        },
+        {
+          "label": "规划本周",
+          "text": "帮我做一个每周计划，平衡工作、运动和学习。"
+        },
+        {
+          "label": "计划旅行",
+          "text": "为第一次去东京的游客设计两天的行程。"
+        }
+      ]
+    },
+    "proofread": {
+      "label": "校对语法",
+      "text": "请校对下面的文字并解释修改：\n"
+    },
+    "translate": {
+      "label": "翻译成英文",
+      "text": "请翻译成自然的英文：\n"
+    },
+    "checklist": {
+      "label": "生成清单",
+      "text": "请将下列内容转换为待办清单：\n"
+    },
+    "simplify": {
+      "label": "简化解释",
+      "text": "请用简单易懂的语言解释：\n"
+    },
+    "compare": {
+      "label": "比较选项",
+      "text": "比较下列选项的优缺点：\n"
+    },
+    "table": {
+      "label": "生成表格",
+      "text": "将以下信息整理成清晰的表格：\n"
+    }
   }
 }

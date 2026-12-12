@@ -1,4 +1,4 @@
-import { sse } from "~/services/api";
+import { ApiError, sse } from "~/services/api";
 
 /**
  * Multiplexed SSE client for `/api/events`.
@@ -64,6 +64,11 @@ function startConnection() {
         dispatch(event, data);
       },
       onError: (error) => {
+        // Signing in reloads the client. Don't poll a locked phone every second.
+        if (error instanceof ApiError && error.code === 401) {
+          controller.abort();
+          return;
+        }
         console.error("Events SSE error:", error);
       },
       onClose: () => {

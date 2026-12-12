@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { orb } from "~/brand";
 import { AIIcon } from "~/components/ui/ai-icon";
 import { UIAvatar } from "~/components/ui/ui-avatar";
 import { useSettingsStore } from "~/stores";
@@ -13,14 +15,16 @@ export interface ChatMessageAvatarRowProps {
   model?: ProviderModel | null;
 }
 
-function formatMessageTimestamp(createdAt: string, locale?: string): string | null {
+function formatMessageTimestamp(createdAt: string, locale: string): string | null {
   const timestamp = Date.parse(createdAt);
   if (Number.isNaN(timestamp)) return null;
 
-  return new Intl.DateTimeFormat(locale || undefined, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(timestamp);
+  return new Intl.DateTimeFormat(
+    locale,
+    __STANDALONE__
+      ? { hour: "numeric", minute: "2-digit" }
+      : { dateStyle: "medium", timeStyle: "medium" },
+  ).format(timestamp);
 }
 
 export function ChatMessageAvatarRow({
@@ -33,11 +37,14 @@ export function ChatMessageAvatarRow({
   const { t, i18n } = useTranslation(["common", "page"]);
   const displaySetting = useSettingsStore((state) => state.settings?.displaySetting);
 
+  const createdAtLabel = useMemo(
+    () => formatMessageTimestamp(message.createdAt, i18n.language),
+    [message.createdAt, i18n.language],
+  );
+
   if (!hasMessageContent) {
     return null;
   }
-
-  const createdAtLabel = formatMessageTimestamp(message.createdAt, i18n.language);
 
   if (message.role === "USER") {
     if (!displaySetting?.showUserAvatar) {
@@ -65,6 +72,24 @@ export function ChatMessageAvatarRow({
 
   if (message.role !== "ASSISTANT" || !model) {
     return null;
+  }
+
+  if (__STANDALONE__) {
+    return (
+      <div
+        className="flex items-center gap-2 text-base font-semibold tracking-tight"
+        title={model.displayName}
+      >
+        <img src={orb} alt="" width="30" height="30" className={loading ? "animate-pulse" : ""} />
+        Maginx
+        <time
+          className="text-xs font-normal text-muted-foreground tracking-normal"
+          dateTime={message.createdAt}
+        >
+          {createdAtLabel}
+        </time>
+      </div>
+    );
   }
 
   const showModelIcon = displaySetting?.showModelIcon !== false;

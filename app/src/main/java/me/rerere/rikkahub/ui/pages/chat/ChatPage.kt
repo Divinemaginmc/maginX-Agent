@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -76,8 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ProviderSetting
-import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
@@ -87,7 +87,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.costguards.TokenBudgetTracker
 import me.rerere.rikkahub.data.usage.TurnFooter
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.datastore.getSelectedASRProvider
 import me.rerere.rikkahub.data.datastore.resolveChatModel
@@ -107,6 +106,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.pages.gettingstarted.hasConfiguredModel
 import me.rerere.rikkahub.subagent.SubAgentRegistry
 import me.rerere.rikkahub.subagent.SubAgentRun
 import me.rerere.rikkahub.subagent.SubAgentStatus
@@ -408,8 +408,23 @@ private fun ChatPageContent(
         setting = setting,
         onAttachmentAdded = { showFilesSheet = false },
     )
-    val allowAudioVideoAttachments =
-        currentChatModel?.findProvider(setting.providers) is ProviderSetting.Google
+    val inputFocus = remember { FocusRequester() }
+    val darkTheme = LocalDarkMode.current
+    val photoShown = chatPhotoShown(
+        effectiveBackground(
+            darkTheme = darkTheme,
+            background = assistant.background,
+            darkBackground = assistant.darkBackground,
+            lightBackground = assistant.lightBackground,
+            mode = assistant.backgroundMode,
+        ),
+        assistant.useGradientBackground,
+    )
+    // Leave custom wallpaper, prompt controls, errors and suggestions in the regular list.
+    val welcome = conversation.messageNodes.isEmpty() && conversation.chatSuggestions.isEmpty() &&
+        !previewMode && loadingJob == null && errors.isEmpty() && !assistant.allowConversationSystemPrompt &&
+        !assistant.useGradientBackground && !photoShown
+    val openSetup: () -> Unit = { navController.navigate(Screen.GettingStarted) }
 
     val completionProviders = remember(assistant.workspaceId, conversation.workspaceCwd, workspaceRepository) {
         assistant.workspaceId?.let { workspaceId ->
@@ -485,6 +500,10 @@ private fun ChatPageContent(
                     voiceState = voiceState,
                     onStopVoiceMode = vm.voiceSession::stop,
                     state = inputState,
+                    inputFocus = inputFocus,
+                    currentModel = currentChatModel,
+                    onSetup = openSetup,
+                    showDisclaimer = welcome,
                     messageQueue = messageQueue,
                     onRemoveQueuedMessage = vm::removeQueuedMessage,
                     onBeginEditQueuedMessage = vm::beginEditQueuedMessage,
@@ -498,20 +517,6 @@ private fun ChatPageContent(
                         vm.stopGeneration()
                     },
                     onSendClick = {
-                        // Settings.dummy() is still standing in for the real settings: nothing
-                        // resolves yet, so do nothing (the draft stays) rather than misreport.
-                        if (setting.init) return@ChatInput
-                        if (currentChatModel == null) {
-                            toaster.show(
-                                context.getString(R.string.chat_select_model_first),
-                                type = ToastType.Error,
-                            )
-                            // Dead-end fix: instead of only refusing, take the user to the
-                            // first-run checklist so they can see everything that still needs
-                            // setting up — and land on the "add a model" step.
-                            navController.navigate(Screen.GettingStarted)
-                            return@ChatInput
-                        }
                         if (inputState.isEditing()) {
                             vm.handleMessageEdit(
                                 parts = inputState.getContents(),
@@ -555,21 +560,7 @@ private fun ChatPageContent(
                             }
                         }
                     } else null,
-                    onUpdateAssistant = {
-                        vm.updateSettings(
-                            setting.copy(
-                                assistants = setting.assistants.map { assistant ->
-                                    if (assistant.id == it.id) {
-                                        it
-                                    } else {
-                                        assistant
-                                    }
-                                }
-                            )
-                        )
-                    },
                     enableSearch = enableWebSearch,
-                    conversationChatModelId = conversation.chatModelId,
                     onUpdateChatModel = onUpdateChatModel,
                     onUpdateModelReasoningLevel = { model, level ->
                         vm.setModelReasoningLevel(model, level)
@@ -601,7 +592,18 @@ private fun ChatPageContent(
             )
 
             Box(modifier = Modifier.fillMaxSize()) {
-                ChatList(
+                if (welcome) {
+                    MaginxWelcome(
+                        modifier = Modifier.padding(listInset).hazeSource(state = hazeState),
+                        onSetup = if (!setting.init && !setting.hasConfiguredModel()) openSetup else null,
+                        onPrompt = { text ->
+                            // Starters are editable drafts, never auto-sent. Keep anything already typed.
+                            val draft = inputState.textContent.text.toString()
+                            inputState.setMessageText(if (draft.isBlank()) "$text " else "$text\n$draft")
+                            inputFocus.requestFocus()
+                        },
+                    )
+                } else ChatList(
                     innerPadding = listInset,
                     conversation = conversation,
                     turnFooters = turnFooters,
@@ -680,20 +682,9 @@ private fun ChatPageContent(
                         vm.saveConversationAsync()
                     },
                 )
-                val darkTheme = LocalDarkMode.current
                 // Fade scrims over the list: content dissolves as it slides under the top bar
                 // (top dissolve) and down into the floating input bar (bottom dissolve), while
                 // the liquid glass controls refract whatever passes behind them.
-                val photoShown = chatPhotoShown(
-                    effectiveBackground(
-                        darkTheme = darkTheme,
-                        background = assistant.background,
-                        darkBackground = assistant.darkBackground,
-                        lightBackground = assistant.lightBackground,
-                        mode = assistant.backgroundMode,
-                    ),
-                    assistant.useGradientBackground,
-                )
                 val topFade = titleBarFade(
                     darkTheme = darkTheme,
                     photoShown = photoShown,
@@ -713,7 +704,7 @@ private fun ChatPageContent(
                 } else {
                     innerPadding.calculateTopPadding() + 64.dp + topFadeExtension
                 }
-                if (!cleanLayout) {
+                if (!cleanLayout && !welcome) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -734,7 +725,7 @@ private fun ChatPageContent(
                 val bottomBarHeight = innerPadding.calculateBottomPadding()
                 val bottomFadeExtension = 48.dp
                 val bottomFadeHeight = bottomBarHeight + bottomFadeExtension
-                Box(
+                if (!welcome) Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -755,7 +746,14 @@ private fun ChatPageContent(
                         .fillMaxWidth()
                         .onSizeChanged { topBarHeightPx = it.height },
                 ) {
-                    if (setting.displaySetting.cleanLayout) {
+                    if (welcome) {
+                        MaginxHeader(
+                            display = setting.displaySetting,
+                            bigScreen = bigScreen,
+                            onMenu = { scope.launch { drawerState.open() } },
+                            onSettings = { navController.navigate(Screen.Setting) },
+                        )
+                    } else if (setting.displaySetting.cleanLayout) {
                         CleanTopBarPanel(settings = setting, hazeState = hazeState) {
                             CleanTopBar(
                                 settings = setting,
@@ -770,6 +768,7 @@ private fun ChatPageContent(
                         }
                     } else TopBar(
                         settings = setting,
+                        photoShown = photoShown,
                         conversation = conversation,
                         turnFooters = turnFooters,
                         bigScreen = bigScreen,
@@ -886,6 +885,7 @@ private fun ChatFilesPickerSheet(
 @Composable
 private fun TopBar(
     settings: Settings,
+    photoShown: Boolean,
     conversation: Conversation,
     turnFooters: Map<String, TurnFooter>,
     drawerState: DrawerState,
@@ -901,6 +901,7 @@ private fun TopBar(
     val activity = LocalContext.current as ComponentActivity
     val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = activity)
 
+    val buttonHaze = hazeState.takeIf { photoShown || settings.displaySetting.enableBlurEffect }
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         navigationIcon = {
@@ -909,7 +910,7 @@ private fun TopBar(
                     onClick = {
                         scope.launch { drawerState.open() }
                     },
-                    hazeState = hazeState,
+                    hazeState = buttonHaze,
                 ) {
                     Icon(HugeIcons.Menu03, stringResource(R.string.menu))
                 }
@@ -920,16 +921,7 @@ private fun TopBar(
             val assistant = settings.getCurrentAssistant()
             val titleOnPhoto = looseTextNeedsPhotoPlate(
                 darkTheme = LocalDarkMode.current,
-                photoShown = chatPhotoShown(
-                    effectiveBackground(
-                        darkTheme = LocalDarkMode.current,
-                        background = assistant.background,
-                        darkBackground = assistant.darkBackground,
-                        lightBackground = assistant.lightBackground,
-                        mode = assistant.backgroundMode,
-                    ),
-                    assistant.useGradientBackground,
-                ),
+                photoShown = photoShown,
             )
             // API 31+: a frosted pill, the same full rounding as the glass buttons beside it.
             // Older devices keep the flat 0.86 plate.
@@ -966,16 +958,20 @@ private fun TopBar(
                     Text(
                         text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_chat) },
                         maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (model != null) {
                         // Aggregate conversation token consumption across all turns and tool calls.
                         // UsageLedger (turnFooters) is the ground truth (includes all tool loop steps);
                         // fallback to TokenBudgetTracker for legacy or imported conversations without ledger rows.
-                        val usedTokens = remember(turnFooters, conversation) {
-                            conversationUsedTokens(turnFooters, conversation)
-                        }
+                        // Avoid scanning the transcript for legacy token counts on each streaming
+                        // update when stats aren't displayed.
+                        val usedTokens = if (settings.displaySetting.showTokenUsage) {
+                            remember(turnFooters, conversation) {
+                                conversationUsedTokens(turnFooters, conversation)
+                            }
+                        } else null
                         // One Text ellipsizes from the end, so a long assistant or model name
                         // clips the count ("0 t..."). Same split as CleanTopBar: only the name may
                         // ellipsize. Custom measure, not weight, so the frosted pill still hugs the
@@ -986,7 +982,7 @@ private fun TopBar(
                             usedTokens = usedTokens,
                             color = LocalContentColor.current.copy(0.65f),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
+                                fontSize = 11.sp,
                             ),
                         )
                     }
@@ -998,7 +994,7 @@ private fun TopBar(
                 onClick = {
                     onClickMenu()
                 },
-                hazeState = hazeState,
+                hazeState = buttonHaze,
             ) {
                 Icon(if (previewMode) HugeIcons.Cancel01 else HugeIcons.LeftToRightListBullet, stringResource(R.string.accessibility_chat_options))
             }
@@ -1007,7 +1003,7 @@ private fun TopBar(
                 onClick = {
                     onNewChat()
                 },
-                hazeState = hazeState,
+                hazeState = buttonHaze,
             ) {
                 Icon(HugeIcons.MessageAdd01, stringResource(R.string.chat_page_new_message))
             }
@@ -1015,16 +1011,17 @@ private fun TopBar(
     )
 }
 
-/**
- * The title bar keeps its transparent background (the conversation shows through); only the three
- * buttons get a glass disc each, so they stay legible over whatever scrolls behind them.
- */
+/** Avoid three live blur passes on every scroll unless requested or needed over a photo. */
 @Composable
 private fun GlassTopBarButton(
     onClick: () -> Unit,
-    hazeState: HazeState,
+    hazeState: HazeState?,
     content: @Composable () -> Unit,
 ) {
+    if (hazeState == null) {
+        IconButton(onClick = onClick) { content() }
+        return
+    }
     val glassStyle = rikkaGlassStyle(CircleShape, blurRadius = 12.dp, depth = 0.4f)
     Surface(
         onClick = onClick,
@@ -1062,16 +1059,21 @@ private fun GlassTopBarButton(
 private fun TopBarSubtitleLine(
     assistantName: String,
     modelName: String,
-    usedTokens: Long,
+    usedTokens: Long?,
     color: Color,
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
+    val label = topBarSubtitleName(assistantName, modelName)
+    if (usedTokens == null) {
+        Text(label, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
     Layout(
         modifier = modifier,
         content = {
             Text(
-                text = topBarSubtitleName(assistantName, modelName),
+                text = label,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,

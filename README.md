@@ -1,41 +1,51 @@
 <div align="center">
 
-<img src="docs/img/hero.png" width="100%" alt="RikkaHub Agent · Pure — your phone, automated and on a leash" />
+<img src="web-ui/public/maginx.svg" width="92" alt="" />
 
-<br/>
+# maginx-Agent
 
 <p>
-  <a href="https://github.com/wuyhong715/rikkahub-agent-pure/actions/workflows/build.yml"><img src="https://github.com/wuyhong715/rikkahub-agent-pure/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
+  <a href="https://github.com/Divinemaginmc/Maginx-agent-pure/actions/workflows/build.yml"><img src="https://github.com/Divinemaginmc/Maginx-agent-pure/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
   <img src="https://img.shields.io/badge/platform-Android%208%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8+" />
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/tests-2290%2B%20green-brightgreen?style=flat-square" alt="2,290+ tests" />
 </p>
 
-**RikkaHub Agent · Pure** is an independent, hardened continuation of the on-device Android agent from [ExTV/rikkahub-agent](https://github.com/ExTV/rikkahub-agent) (itself built on [RikkaHub](https://github.com/rikkahub/rikkahub)). It keeps the *entire* upstream surface and adds one layer that answers a single question:
+**A mobile-first Android AI assistant and web companion.** Start a draft with Write, Brainstorm, Code, Summarize or Plan. Choose an on-device model or connect your preferred provider.
 
-> **Can this run for hours without blowing up the context — or the bill?**
-
-<a href="#why-this-project">Why this project</a> · <a href="#the-seven-additions">What's added</a> · <a href="#what-you-can-do-with-it">What it can do</a> · <a href="#screens">Screens</a> · <a href="#getting-started">Get started</a> · <a href="#documentation">Docs</a> · <a href="#中文说明">简体中文</a>
+<a href="#try-it">Try it</a> · <a href="#build-from-source">Build Android</a> · <a href="#what-you-can-do-with-it">What it can do</a> · <a href="#screens">Screens</a> · <a href="#getting-started">Get started</a> · <a href="#documentation">Docs</a> · <a href="#中文说明">简体中文</a>
 
 </div>
 
 ---
 
+## Try it
+
+- **Android:** [Build from source](#build-from-source). On the welcome screen, tap **Set up AI**. Choose LiteRT or llama.cpp to use a local model, or configure a provider. Enable it and select a chat model from the composer. You can write a draft before setup. Device tools, permissions and workspaces are optional.
+- **Standalone web preview:** with Node 22.12+, run `npm run setup` once, then `npm run dev`. This downloads an optional small Qwen3 model (~460 MB with its runtime). The server generates text replies without an API key. Chats stay in browser storage; selected messages and text attachments go to the server for inference. [Setup, privacy and limits](web-ui/README.md).
+- **Connected web client:** use the web server in the Android app for the full assistant and tool integrations. This build needs no Node model.
+
+## Screens
+
+| Mobile web · new chat | Mobile web · dark mode |
+|:---:|:---:|
+| <img src="docs/img/maginx-welcome.webp" width="275" alt="Welcome screen with five prompt starters" /> | <img src="docs/img/maginx-chat.webp" width="275" alt="Chat with a text attachment in dark mode" /> |
+
 ## Why this project
+
+maginx-Agent redesigns the native and web chat surfaces of [RikkaHub Agent · Pure](https://github.com/wuyhong715/rikkahub-agent-pure). Its Android foundation includes the original RikkaHub client, ExTV's agent tools and the Pure reliability features described below.
 
 ```
 rikkahub/rikkahub                     the original native Android LLM chat client
    └─ ExTV/rikkahub-agent             adds the agent layer: device tools, workflows,
         │                             shells (Shizuku/Termux), sub-agents, Telegram bot…
-        └─ wuyhong715/rikkahub-agent-pure    ★ this repo — the "Pure" hardening pass
+        └─ wuyhong715/rikkahub-agent-pure    the "Pure" hardening pass
+             └─ Divinemaginmc/Maginx-agent-pure    maginx-Agent, this project
 ```
 
 Upstream's agent layer was built feature-first: the goal was to *add capabilities*, not to make a long unattended run survive its own output. Six things got in the way — every tool schema injected every turn; compaction that only fires on a token threshold; one `logcat` dump able to flood the context; sub-agents receiving only a bare `task` string; tokens counted but never attributed; and headless paths (cron, workflows) that auto-approved everything.
 
 Pure removes nothing. It keeps the whole upstream surface and makes a long run **survivable, observable and capped**.
-
-> **Note** — since 2026-10-07 this repository is **standalone**: it is no longer a GitHub fork and no longer auto-syncs from upstream.
 
 ## The seven additions
 
@@ -69,27 +79,20 @@ Full detail — what each one does, the exact tool names, and where every switch
 
 **Travel light.** Turn on the tool palette and the agent *searches* for the tool it needs, instead of carrying every schema on every turn.
 
-## Screens
-
-| Chat | Providers | Assistants |
-|:---:|:---:|:---:|
-| <img src="docs/img/chat.png" width="230" alt="Chat" /> | <img src="docs/img/providers.png" width="230" alt="Providers" /> | <img src="docs/img/assistants.png" width="230" alt="Assistants" /> |
-
 ## Getting started
 
 ### 0 · Install
 
-Download the latest APK from **[Releases](https://github.com/wuyhong715/rikkahub-agent-pure/releases/latest)** — or build from source (below).
-
-It is a **signed, R8-optimized build** (`excp.rikkahub.debug`): it installs **side by side** with a release build of the upstream app.
+[Build the Android app](#build-from-source) and install the debug APK matching your device. The app keeps the upstream application IDs for data compatibility. A build with a different signing key cannot update an existing installation in place. Back up your data before changing installations.
 
 ### 1 · Add a model provider
 
-**Settings → Providers → pick one → paste your API key.**
+**Set up AI → Connect a model**, or **Settings → Providers**. Some options:
 
 - **OpenRouter** — first-class support (auto-detected capabilities, pricing, routing, fallback models)
 - **Codex / Grok** — sign in with your OpenAI / xAI account (OAuth, no key)
-- **Local · LiteRT** — download a model (Gemma, Qwen) and run it on-device, no network
+- **Local · LiteRT** — download a model (Gemma, Qwen) and run it on-device without a network connection after setup
+- **Local · llama.cpp** — use a compatible GGUF model on the device
 - **AICore** — Gemini Nano on Pixel 8/9/10 (AICore Beta)
 - …or any OpenAI-compatible endpoint
 
@@ -143,16 +146,17 @@ That's the upstream experience. Everything below is the Pure layer — all optio
 
 | | |
 |---|---|
-| **Device** | Android 8.0+ (API 26), arm64 or x86_64, ~51 MB |
-| **Provider** | OpenAI, Google, Anthropic, OpenRouter, Codex, Grok, Ollama, any OpenAI-compatible endpoint — or an on-device LiteRT / AICore model |
+| **Device** | Android 8.0+ (API 26), arm64 or x86_64 |
+| **Provider** | OpenAI, Google, Anthropic, OpenRouter, Codex, Grok, Ollama, any OpenAI-compatible endpoint — or an on-device model via LiteRT, llama.cpp or AICore |
 
 ## Build from source
 
-Requires **JDK 17**, the Android SDK (`platform-tools`), and **[bun](https://bun.sh)** + **[pnpm](https://pnpm.io)** on your `PATH` (bun installs the web-ui dependencies, pnpm builds the bundle).
+Use **JDK 17**, the Android SDK (compile SDK 37), the NDK and CMake. Put **Node 22.12+**, **[Bun](https://bun.sh)** and **[pnpm](https://pnpm.io)** on the `PATH`. Use a recursive checkout for the two native submodules. Bootstrap the ignored `web-ui/bun.lock` before Gradle's frozen install, as in CI.
 
 ```bash
-git clone --recursive https://github.com/wuyhong715/rikkahub-agent-pure.git
-cd rikkahub-agent-pure
+git clone --recursive https://github.com/Divinemaginmc/Maginx-agent-pure.git
+cd Maginx-agent-pure
+(cd web-ui && bun install)
 
 ./gradlew :app:assembleDebug      # -> app/build/outputs/apk/debug/*.apk
 ./gradlew :app:assemblePure       # -> app/build/outputs/apk/pure/*.apk (R8-optimized, unsigned)
@@ -161,10 +165,9 @@ cd rikkahub-agent-pure
 
 | | |
 |---|---|
-| **Package** | `excp.rikkahub` (debug: `excp.rikkahub.debug`) |
-| **Version** | 2.5.3-pure.6 (versionCode 202) |
+| **Package** | `excp.rikkahub` (debug and pure: `excp.rikkahub.debug`) |
+| **Version** | 2.5.5-pure.3 (versionCode 214) |
 | **Stack** | Kotlin · Jetpack Compose · Room |
-| **Tests** | 2,290+ unit tests, green in CI |
 
 ## Documentation
 
@@ -179,22 +182,24 @@ cd rikkahub-agent-pure
 
 ## Community
 
-- **QQ group**: `1030362371` — install help, usage questions and feature requests (Chinese).
-- **Issues**: [open one](https://github.com/wuyhong715/rikkahub-agent-pure/issues) for bugs and feature requests.
+- **Upstream QQ group**: `1030362371` — install help, usage questions and feature requests (Chinese).
+- **Issues**: [open one](https://github.com/Divinemaginmc/Maginx-agent-pure/issues) for bugs and feature requests.
 
 ## Credits
 
 | Project | Role |
 |---|---|
 | [RikkaHub](https://github.com/rikkahub/rikkahub) | The upstream chat client this project is built on |
-| [ExTV/rikkahub-agent](https://github.com/ExTV/rikkahub-agent) | The direct upstream — the agent layer this builds on |
+| [ExTV/rikkahub-agent](https://github.com/ExTV/rikkahub-agent) | The Android agent layer |
+| [RikkaHub Agent · Pure](https://github.com/wuyhong715/rikkahub-agent-pure) | Direct upstream, including the reliability and cost controls |
+| [Web assets and optional inference](web-ui/README.md#assets-and-licenses) | Font licenses, shared art and model provenance |
 | [cron-utils](https://github.com/jmrozanec/cron-utils) | Cron parser for the scheduler |
 | [whisper.cpp](https://github.com/ggerganov/whisper.cpp) | On-device speech-to-text via Termux |
 | [Termux](https://github.com/termux/termux-app) | Shell + package manager |
 | [JSch (mwiede fork)](https://github.com/mwiede/jsch) | Native SSH client |
 | [FlorisBoard](https://github.com/florisboard/florisboard) | Base for the companion [agent-keyboard](https://github.com/ExTV/agent-keyboard) |
 
-This project is unaffiliated with the upstream RikkaHub or ExTV maintainers. All credit for the underlying chat client, provider abstraction and UI design goes to them.
+This project is unaffiliated with the upstream maintainers. Credit for the original chat client, provider abstraction and agent functionality goes to them.
 
 ## License
 
@@ -204,17 +209,15 @@ GNU AGPL-3.0, inherited from upstream. See [LICENSE](LICENSE).
 
 ## 中文说明
 
-<img src="docs/img/hero.png" width="100%" alt="RikkaHub Agent · Pure" />
+**maginx-Agent** 在 [RikkaHub Agent · Pure](https://github.com/wuyhong715/rikkahub-agent-pure) 的基础上重新设计了 Android 和网页聊天界面，保留了上游的模型、设备工具与运行保障。首次进入聊天页可先编辑草稿，点击「设置 AI」选择模型。
 
-**RikkaHub Agent · Pure** —— [ExTV/rikkahub-agent](https://github.com/ExTV/rikkahub-agent)（其上游为 [rikkahub/rikkahub](https://github.com/rikkahub/rikkahub)）的**独立强化延续**（2026-10-07 起已脱离 fork 网络），**面向长时间无人值守的 agent 运行**。它完整保留上游功能，只加一层，回答一个问题：*能不能跑几个小时，而不炸上下文、不炸钱包？*
+没有安卓手机也可以试用：安装 Node 22.12+，在仓库根目录执行一次 `npm run setup`，然后执行 `npm run dev`。独立预览使用服务端的 Qwen3 小模型（含运行时约 460 MB）。聊天记录保存在当前浏览器，生成回复时消息与文本附件会发送到应用服务器。详情见 [Web 说明](web-ui/README.md)。
 
 ### 为什么做这个项目
 
 上游的 agent 层是"功能优先"建起来的——目标是**加能力**，而不是让一次长跑能扛住自己的输出。六个拦路虎：每轮都注入所有已启用工具的 schema；压缩只在 token 阈值上触发；一个 `logcat` 转储就能灌爆上下文；子 agent 只拿到一个光秃秃的 `task` 字符串；token 有计数却从不归属；无头路径（cron、工作流）会自动批准一切。
 
 Pure 不删任何功能，只让长跑变得**可存活、可观察、可封顶**。
-
-> **说明**：自 2026-10-07 起本仓库已脱离 fork 网络、成为独立仓库，不再自动同步上游。
 
 ### 多了什么（全部默认关）
 
@@ -242,7 +245,7 @@ Pure 不删任何功能，只让长跑变得**可存活、可观察、可封顶*
 
 ### 开始用（第一次对话）
 
-0. **安装**：从 **[Releases](https://github.com/wuyhong715/rikkahub-agent-pure/releases/latest)** 下载最新 APK（或从源码构建）。它是**已签名、经 R8 优化**的构建（`excp.rikkahub.debug`），可与上游 release **并存**安装。
+0. **安装**：按下方说明构建 Android 应用，安装对应的调试版 APK。使用不同签名的版本无法直接覆盖安装，请先备份数据。
 1. **接模型**：设置 → 模型提供商 → 选一个 → 填 API key（或 Codex/Grok OAuth、本地 LiteRT、Pixel 的 AICore）。
 2. **开工具**：设置 → 助理 → 点你的助手 → **本地工具** → 打开你要的组（组内还能**逐工具**关闭）。什么都不开＝原版 RikkaHub。
 3. **第一次对话**：回到聊天，新建会话 → 问一句要用工具的，如 *"我的电量多少？"* → 弹审批就允许 → 点回复里的工具调用可查看结果、用同参数重跑。再试 *"找出手机里的 PDF，把关于发票的那份总结一下"*。
@@ -256,11 +259,12 @@ Pure 不删任何功能，只让长跑变得**可存活、可观察、可封顶*
 
 ### 构建
 
-需要 **JDK 17**、Android SDK（`platform-tools`）、`PATH` 上的 **bun** 与 **pnpm**。
+需要 **JDK 17**、Android SDK 37、NDK、CMake 和 `PATH` 上的 Node 22.12+、**bun** 与 **pnpm**。
 
 ```bash
-git clone --recursive https://github.com/wuyhong715/rikkahub-agent-pure.git
-cd rikkahub-agent-pure
+git clone --recursive https://github.com/Divinemaginmc/Maginx-agent-pure.git
+cd Maginx-agent-pure
+(cd web-ui && bun install)
 ./gradlew :app:assembleDebug      # 产物：app/build/outputs/apk/debug/*.apk
 ./gradlew :app:assemblePure       # 产物：app/build/outputs/apk/pure/*.apk（R8 优化，未签名）
 ./gradlew :app:testDebugUnitTest  # 单元测试
@@ -268,10 +272,9 @@ cd rikkahub-agent-pure
 
 | | |
 |---|---|
-| **包名** | `excp.rikkahub`（debug：`excp.rikkahub.debug`） |
-| **版本** | 2.5.3-pure.6（versionCode 202） |
+| **包名** | `excp.rikkahub`（debug 和 pure：`excp.rikkahub.debug`） |
+| **版本** | 2.5.5-pure.3（versionCode 214） |
 | **技术栈** | Kotlin · Jetpack Compose · Room |
-| **测试** | 2,290+ 单元测试，CI 全绿 |
 
 ### 上游功能
 
@@ -283,8 +286,8 @@ cd rikkahub-agent-pure
 
 ### 社区
 
-- **QQ 群**：`1030362371` —— 安装、使用、功能建议都在这儿。
-- **反馈**：欢迎直接开 [Issue](https://github.com/wuyhong715/rikkahub-agent-pure/issues)。
+- **上游 QQ 群**：`1030362371` —— 安装、使用、功能建议都在这儿。
+- **反馈**：欢迎直接开 [Issue](https://github.com/Divinemaginmc/Maginx-agent-pure/issues)。
 
 ### 许可
 
