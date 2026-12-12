@@ -151,6 +151,10 @@ That's the upstream experience. Everything below is the Pure layer — all optio
 
 ## Build from source
 
+**Test on a phone without installing the SDK:** open [Actions → build](https://github.com/Divinemaginmc/Maginx-agent-pure/actions/workflows/build.yml) and choose **Run workflow** on the development branch. Branches under `arena/` automatically build the signed debug variant; otherwise select the `test_apk` option. After the signing check, download the **maginx-Agent-test** artifact. Extract the ZIP and install `maginx-Agent-arm64-v8a-debug.apk` on an ARM64 phone or `maginx-Agent-universal-debug.apk` on either supported architecture. To verify the download, run `sha256sum -c SHA256SUMS` in the extracted directory.
+
+CI debug keys are temporary. Use a test device or back up your data first: if a previous build has a different signature, Android cannot update it in place.
+
 Use **JDK 17**, the Android SDK (compile SDK 37), the NDK and CMake. Put **Node 22.12+**, **[Bun](https://bun.sh)** and **[pnpm](https://pnpm.io)** on the `PATH`. Use a recursive checkout for the two native submodules. Bootstrap the ignored `web-ui/bun.lock` before Gradle's frozen install, as in CI.
 
 ```bash
@@ -258,6 +262,8 @@ Pure 不删任何功能，只让长跑变得**可存活、可观察、可封顶*
    - 看账单：聊天抽屉 → **统计**
 
 ### 构建
+
+**手机测试**：在 [Actions → build](https://github.com/Divinemaginmc/Maginx-agent-pure/actions/workflows/build.yml) 中选择开发分支运行工作流。`arena/` 分支默认构建签名调试版，其他分支请勾选 `test_apk`。下载并解压 **maginx-Agent-test**，ARM64 手机选择 `arm64-v8a` 版，x86_64 模拟器选择 `universal` 版。调试签名是临时的，无法直接覆盖签名不同的安装，请先备份数据。
 
 需要 **JDK 17**、Android SDK 37、NDK、CMake 和 `PATH` 上的 Node 22.12+、**bun** 与 **pnpm**。
 
