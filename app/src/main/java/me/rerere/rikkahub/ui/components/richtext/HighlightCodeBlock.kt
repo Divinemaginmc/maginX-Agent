@@ -146,8 +146,8 @@ fun HighlightCodeBlock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 10.dp, vertical = 2.dp)
         ) {
             HighlightCodeActions(
                 language = language,
@@ -185,10 +185,17 @@ fun HighlightCodeBlock(
                 }
                 else -> {
                     val textStyle = LocalTextStyle.current.merge(style)
-                    val codeLines = remember(code) { code.lines() }
-                    val collapsedCode = remember(codeLines) { codeLines.take(COLLAPSE_LINES).joinToString("\n") }
-                    val displayCode = if (isExpanded) code else collapsedCode
-                    val displayLines = remember(displayCode) { displayCode.lines() }
+                    // The common unnumbered, expanded case needs no per-line allocations.
+                    val collapse = settings.displaySetting.codeBlockAutoCollapse
+                    val lines = remember(code, isExpanded, showLineNumbers, collapse) {
+                        when {
+                            isExpanded && showLineNumbers -> code.lines()
+                            collapse -> code.lineSequence().take(COLLAPSE_LINES + 1).toList()
+                            else -> emptyList()
+                        }
+                    }
+                    val displayLines = if (isExpanded) lines else lines.take(COLLAPSE_LINES)
+                    val displayCode = if (isExpanded) code else displayLines.joinToString("\n")
 
                     // 如果显示行号且自动换行，需要逐行渲染以保持对齐
                     when {
@@ -216,7 +223,7 @@ fun HighlightCodeBlock(
 
                     Spacer(Modifier.height(4.dp))
                     // 代码折叠按钮
-                    if (settings.displaySetting.codeBlockAutoCollapse && codeLines.size > COLLAPSE_LINES) {
+                    if (settings.displaySetting.codeBlockAutoCollapse && lines.size > COLLAPSE_LINES) {
                         Box(
                             modifier = Modifier
                                 .semantics { role = Role.Button }
@@ -376,19 +383,21 @@ private fun HighlightCodeActions(
     ) {
         Text(
             text = language,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             fontSize = 12.sp,
             lineHeight = 12.sp,
             fontFamily = JetbrainsMono,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-                .copy(alpha = 0.5f),
+                .copy(alpha = 0.9f),
         )
-        Spacer(Modifier.weight(1f))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val iconSize = 16.dp
-            val iconTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            val iconSize = 18.dp
+            val iconTint = MaterialTheme.colorScheme.onSurfaceVariant
 
             Icon(
                 imageVector = HugeIcons.Download04,
@@ -422,7 +431,7 @@ private fun HighlightCodeActions(
                             }.$extension"
                         )
                     }
-                    .padding(4.dp)
+                    .padding(12.dp)
                     .size(iconSize)
             )
 
@@ -437,7 +446,7 @@ private fun HighlightCodeActions(
                             clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
                         }
                     }
-                    .padding(4.dp)
+                    .padding(12.dp)
                     .size(iconSize)
             )
 
@@ -452,7 +461,7 @@ private fun HighlightCodeActions(
                         .onClick {
                             onTogglePreviewMode()
                         }
-                        .padding(4.dp)
+                        .padding(12.dp)
                         .size(iconSize)
                 )
             }
@@ -469,7 +478,7 @@ private fun HighlightCodeActions(
                             val contentId = WebViewContentCache.store(context.cacheDir, content)
                             navController.navigate(Screen.WebView(contentId = contentId))
                         }
-                        .padding(4.dp)
+                        .padding(12.dp)
                         .size(iconSize)
                 )
             }

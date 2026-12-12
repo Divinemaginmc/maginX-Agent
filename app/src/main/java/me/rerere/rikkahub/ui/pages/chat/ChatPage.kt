@@ -256,7 +256,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     chatListState.scrollToItem(index)
                 }
             } else {
-                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
             }
             vm.chatListInitialized = true
         }
@@ -304,6 +304,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     ChatDrawerContent(
                         navController = navController,
                         current = conversation,
+                        loadHistory = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
                         vm = vm,
                         settings = setting,
                         hazeState = hazeState,
@@ -399,7 +400,9 @@ private fun ChatPageContent(
     val toaster = LocalToaster.current
     val context = LocalContext.current
     val workspaceRepository: WorkspaceRepository = koinInject()
-    val turnFooters by vm.turnFooters.collectAsStateWithLifecycle()
+    val turnFooters = if (setting.displaySetting.showTokenUsage) {
+        vm.turnFooters.collectAsStateWithLifecycle().value
+    } else emptyMap()
     var previewMode by rememberSaveable { mutableStateOf(false) }
     val assistant = setting.getCurrentAssistant()
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -526,7 +529,7 @@ private fun ChatPageContent(
                             vm.handleMessageSend(inputState.getContents())
                             scope.launch {
                                 delay(100.milliseconds)
-                                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                                chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
                             }
                         }
                         inputState.clearInput()
@@ -540,7 +543,7 @@ private fun ChatPageContent(
                         } else {
                             vm.handleMessageSend(content = inputState.getContents(), answer = false)
                             scope.launch {
-                                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                                chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
                             }
                         }
                         inputState.clearInput()
@@ -553,7 +556,7 @@ private fun ChatPageContent(
                                 inputState.clearInput()
                                 scope.launch {
                                     delay(100.milliseconds)
-                                    chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                                    chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
                                 }
                             } else {
                                 toaster.show(context.getString(R.string.chat_interject_unavailable))

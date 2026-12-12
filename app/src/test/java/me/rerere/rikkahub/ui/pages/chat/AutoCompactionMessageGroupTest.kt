@@ -18,6 +18,32 @@ import kotlin.uuid.Uuid
 
 class AutoCompactionMessageGroupTest {
     @Test
+    fun `streaming preserves ordinary user attachments and completed row identity`() {
+        val message = UIMessage.user("see file").copy(parts = listOf(
+            UIMessagePart.Text("see file"), UIMessagePart.Image("content://photo"),
+        ))
+        val user = MessageNode(messages = listOf(message))
+        val reply = MessageNode(messages = listOf(UIMessage.assistant("one")))
+        val cache = ChatGroupCache()
+        val first = cache.resolve(listOf(user, reply))
+        val next = cache.resolve(listOf(user, reply.copy(messages = listOf(UIMessage.assistant("two")))))
+        org.junit.Assert.assertSame(message, next.first().displayMessage)
+        org.junit.Assert.assertSame(first.first(), next.first())
+        assertEquals("two", (next.last().displayMessage.parts.first() as UIMessagePart.Text).text)
+    }
+
+    @Test
+    fun `branch switches invalidate cached groups even with unchanged node ids`() {
+        val user = MessageNode(messages = listOf(UIMessage.user("first"), UIMessage.user("second")))
+        val reply = MessageNode(messages = listOf(UIMessage.assistant("answer")))
+        val cache = ChatGroupCache()
+        cache.resolve(listOf(user, reply))
+        val switched = listOf(user.copy(selectIndex = 1), reply)
+        assertEquals(switched.groupAutomaticCompactionMessages(), cache.resolve(switched))
+        assertEquals(emptyList<AutoCompactionMessageGroup>(), cache.resolve(emptyList()))
+    }
+
+    @Test
     fun `compaction card and continuation render as one assistant message`() {
         val user = MessageNode(messages = listOf(UIMessage.user("question")))
         val firstAssistant = UIMessage.assistant("I will inspect it.")

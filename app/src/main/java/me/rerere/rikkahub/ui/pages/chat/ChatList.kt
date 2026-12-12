@@ -269,9 +269,7 @@ private fun ChatListNormal(
             .flatMap { it.models }
             .associateBy { it.id }
     }
-    val displayGroups = remember(conversation.messageNodes) {
-        conversation.messageNodes.groupAutomaticCompactionMessages()
-    }
+    val displayGroups = remember(conversation.id) { ChatGroupCache() }.resolve(conversation.messageNodes)
     val lastMessageNodeId = conversation.messageNodes.lastOrNull()?.id
 
     Box(
@@ -346,7 +344,11 @@ private fun ChatListNormal(
                 key = { it.id },
             ) { group ->
                 val node = group.terminalNode
-                Column {
+                Column(Modifier.animateItem(
+                    fadeInSpec = androidx.compose.animation.core.tween(200),
+                    placementSpec = null,
+                    fadeOutSpec = null,
+                )) {
                     ListSelectableItem(
                         key = group.id,
                         onSelectChange = {
@@ -387,8 +389,8 @@ private fun ChatListNormal(
                             onShare = {
                                 selecting = true  // 使用 CoroutineScope 延迟状态更新
                                 selectedItems.clear()
-                                selectedItems.addAll(conversation.messageNodes.map { it.id }
-                                    .subList(0, conversation.messageNodes.indexOf(node) + 1))
+                                selectedItems.addAll(conversationUpdated.messageNodes.map { it.id }
+                                    .subList(0, conversationUpdated.messageNodes.indexOf(node) + 1))
                             },
                             onUpdate = {
                                 onUpdateMessage(it)
@@ -417,7 +419,11 @@ private fun ChatListNormal(
                 }
             }
 
-            if (loading) {
+            // Once text is streaming, the response itself is the progress indicator.
+            val lastPart = displayGroups.lastOrNull()?.displayMessage?.parts?.lastOrNull()
+            val streamingText = displayGroups.lastOrNull()?.displayMessage?.role == me.rerere.ai.core.MessageRole.ASSISTANT &&
+                lastPart is me.rerere.ai.ui.UIMessagePart.Text && lastPart.text.isNotEmpty()
+            if (loading && (!streamingText || !processingStatus.isNullOrBlank())) {
                 item(LoadingIndicatorKey) {
                     // Same wallpaper test as the message's usage line: plate only over a photo.
                     val photoShown = chatPhotoShown(

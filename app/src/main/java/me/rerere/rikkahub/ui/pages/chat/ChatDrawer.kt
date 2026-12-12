@@ -136,6 +136,7 @@ fun ChatDrawerContent(
     settings: Settings,
     current: Conversation,
     hazeState: HazeState,
+    loadHistory: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -146,7 +147,14 @@ fun ChatDrawerContent(
     val activity = context as ComponentActivity
     val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = activity)
 
-    val conversations = drawerVm.conversations.collectAsLazyPagingItems()
+    // Keep sheet geometry and the shared rename dialog mounted. Start Room paging
+    // only on first open, then reuse the pager and scroll state across gestures.
+    var requested by remember { mutableStateOf(loadHistory) }
+    LaunchedEffect(loadHistory) { if (loadHistory) requested = true }
+    val history = remember(drawerVm, requested) {
+        if (requested) drawerVm.conversations else kotlinx.coroutines.flow.emptyFlow<androidx.paging.PagingData<ConversationListItem>>()
+    }
+    val conversations = history.collectAsLazyPagingItems()
     val folders by drawerVm.folders.collectAsStateWithLifecycle()
     val selectedFolderId by drawerVm.selectedFolderId.collectAsStateWithLifecycle()
     val archiveFolderId by drawerVm.archiveFolderId.collectAsStateWithLifecycle()
