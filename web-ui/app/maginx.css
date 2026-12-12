@@ -24,15 +24,15 @@
   --secondary: #edf2ff;
   --secondary-foreground: #213269;
   --muted: #f3f6fb;
-  --muted-foreground: #687188;
+  --muted-foreground: #5d6780;
   --accent: #eff3ff;
   --accent-foreground: #173888;
   --input: #dfe4ef;
-  --border: #e2e6f0;
+  --border: #dfe5f3;
   --ring: #6a96ff;
   --sidebar: #f7f9ff;
   --sidebar-foreground: #222a41;
-  --sidebar-border: #e2e6f0;
+  --sidebar-border: #dfe5f3;
   --sidebar-accent: #e9efff;
   --sidebar-accent-foreground: #28459e;
   --radius: 0.9rem;
