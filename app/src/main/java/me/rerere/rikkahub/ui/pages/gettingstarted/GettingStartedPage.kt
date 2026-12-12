@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,7 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -82,13 +88,15 @@ fun GettingStartedPage() {
     // Only the two service bindings (accessibility + notification listener) gate the app's
     // headline capabilities and are the ones users can never find on their own. The other
     // runtime permissions stay "ask when needed", so we don't count them here.
-    val pendingServicePermissions = remember(settings, ctx) {
-        runCatching {
-            PermissionInventory.build(ctx).count { row ->
-                row.group == PermissionInventory.Group.ServicesAndIntegrations &&
-                    row.status == PermissionInventory.Status.DENIED
-            }
-        }.getOrDefault(0)
+    val pendingServicePermissions by produceState(1, settings, ctx) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                PermissionInventory.build(ctx).count { row ->
+                    row.group == PermissionInventory.Group.ServicesAndIntegrations &&
+                        row.status == PermissionInventory.Status.DENIED
+                }
+            }.getOrDefault(1)
+        }
     }
 
     val steps = evaluateGettingStartedSteps(settings, pendingServicePermissions)
@@ -119,34 +127,37 @@ fun GettingStartedPage() {
                 IntroCard(done = doneCount, total = steps.size)
             }
 
+            val engines = settings.providers.filter {
+                it is ProviderSetting.LiteRtLocal || it is ProviderSetting.LlamaCppLocal
+            }
+            if (engines.isNotEmpty()) {
+                item(key = "on-device") {
+                    ModelPath(R.drawable.maginx_local, R.string.maginx_local, R.string.maginx_local_detail) {
+                        engines.forEach { engine ->
+                            FilledTonalButton(onClick = {
+                                nav.navigate(Screen.SettingProviderDetail(engine.id.toString()))
+                            }) {
+                                Text(if (engine is ProviderSetting.LiteRtLocal) "LiteRT" else "llama.cpp")
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "connected") {
+                ModelPath(R.drawable.maginx_cloud, R.string.maginx_cloud, R.string.maginx_cloud_detail) {
+                    FilledTonalButton(onClick = { nav.navigate(Screen.SettingProvider) }) {
+                        Text(stringResource(R.string.maginx_providers))
+                    }
+                }
+            }
             item(key = "step-model") {
                 StepCard(
                     index = 1,
                     titleRes = R.string.getting_started_step_model_title,
                     descRes = R.string.getting_started_step_model_desc,
                     done = steps[GettingStartedStep.Model] == true,
-                    onAction = { nav.navigate(Screen.SettingProvider) },
+                    onAction = { nav.navigate(Screen.SettingModels) },
                 )
-            }
-
-            // Shortcuts go to the existing provider editor, never auto-enable or download a model.
-            if (steps[GettingStartedStep.Model] != true) {
-                item(key = "on-device") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        settings.providers.forEach { provider ->
-                            val label = when (provider) {
-                                is ProviderSetting.LiteRtLocal -> "LiteRT"
-                                is ProviderSetting.LlamaCppLocal -> "llama.cpp"
-                                else -> null
-                            }
-                            if (label != null) {
-                                TextButton(onClick = { nav.navigate(Screen.SettingProviderDetail(provider.id.toString())) }) {
-                                    Text(label)
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             item(key = "step-tools") {
@@ -198,16 +209,35 @@ fun GettingStartedPage() {
 }
 
 @Composable
+private fun ModelPath(art: Int, title: Int, detail: Int, actions: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(26.dp),
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Image(painterResource(art), null, Modifier.size(76.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+        }
+    }
+}
+
+@Composable
 private fun IntroCard(done: Int, total: Int) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(24.dp))
-            .padding(16.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Image(painterResource(R.drawable.maginx_mark), null, modifier = Modifier.size(44.dp))
         Text(
             stringResource(R.string.getting_started_intro_title),
             style = MaterialTheme.typography.titleMedium,

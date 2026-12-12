@@ -81,6 +81,8 @@ class ChatVM(
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
+    // The share belongs to this back-stack entry, not each recomposition after setup.
+    var appliedShare: Pair<String?, List<android.net.Uri>>? = null
 
     val voiceSession = VoiceSessionController(viewModelScope, context::getString) {
         chatService.enqueueVoiceMessage(_conversationId, it)

@@ -1,0 +1,15 @@
+<resources>
+    <string name="maginx_local">ИИ на устройстве</string>
+    <string name="maginx_local_detail">Запускайте модели приватно на устройстве. Выберите движок для управления загрузками.</string>
+    <string name="maginx_cloud">Облачный ИИ</string>
+    <string name="maginx_cloud_detail">Сообщения передаются выбранному онлайн-сервису.</string>
+    <string name="maginx_providers">Выбрать провайдера</string>
+    <string name="maginx_minimize">Свернуть</string>
+    <string name="maginx_expand">Развернуть голосовой режим</string>
+    <string name="maginx_models">Модели</string>
+    <string name="maginx_voice">Голос</string>
+    <string name="maginx_appearance">Оформление</string>
+    <string name="maginx_memory">Память</string>
+    <string name="maginx_workspaces">Пространства</string>
+    <string name="maginx_history_error">Не удалось загрузить чаты</string>
+</resources>

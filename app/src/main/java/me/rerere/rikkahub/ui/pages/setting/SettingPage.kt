@@ -11,18 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AiMagic
-import me.rerere.hugeicons.stroke.Alert01
 import me.rerere.hugeicons.stroke.Bookshelf01
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.Clapping01
@@ -79,7 +73,16 @@ import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsHubStyle
-import me.rerere.rikkahub.data.datastore.isNotConfigured
+import me.rerere.rikkahub.data.datastore.getCurrentAssistant
+import me.rerere.rikkahub.ui.pages.gettingstarted.hasConfiguredModel
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextAlign
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -157,10 +160,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             contentPadding = innerPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (settings.isNotConfigured()) {
-                item {
-                    ProviderConfigWarningCard(navController)
-                }
+            item("signature-shortcuts") {
+                SignatureShortcuts(
+                    assistantId = settings.getCurrentAssistant().id.toString(),
+                    configured = settings.hasConfiguredModel(),
+                    nav = navController,
+                )
             }
 
             sections.forEach { section ->
@@ -320,39 +325,33 @@ private fun hubItemIcon(id: SettingsHubItemId): ImageVector = when (id) {
 }
 
 @Composable
-private fun ProviderConfigWarningCard(navController: Navigator) {
-    Card(
-        modifier = Modifier.padding(8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
+private fun SignatureShortcuts(assistantId: String, configured: Boolean, nav: Navigator) {
+    val shortcuts = remember(assistantId, configured) {
+        listOf(
+            if (configured) Triple(R.drawable.maginx_local, R.string.maginx_models, Screen.SettingModels)
+            else Triple(R.drawable.maginx_local, R.string.maginx_setup, Screen.GettingStarted),
+            Triple(R.drawable.maginx_voice, R.string.maginx_voice, Screen.SettingSpeech),
+            Triple(R.drawable.maginx_appearance, R.string.maginx_appearance, Screen.SettingPreferencesTheme),
+            Triple(R.drawable.maginx_memory, R.string.maginx_memory, Screen.AssistantMemory(assistantId)),
+            Triple(R.drawable.maginx_workspace, R.string.maginx_workspaces, Screen.Workspaces),
         )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            horizontalAlignment = Alignment.End
-        ) {
-            ListItem(
-                supportingContent = {
-                    Text(stringResource(R.string.setting_page_config_api_desc))
-                },
-                leadingContent = {
-                    Icon(HugeIcons.Alert01, null)
-                },
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent
-                )
+    }
+    LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(shortcuts.size) { index ->
+            val (art, label, destination) = shortcuts[index]
+            Surface(
+                onClick = { nav.navigate(destination) },
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
-                Text(stringResource(R.string.setting_page_config_api_title))
-            }
-
-            TextButton(
-                onClick = {
-                    navController.navigate(Screen.SettingProvider)
+                Column(
+                    Modifier.width(108.dp).padding(horizontal = 6.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(painterResource(art), null, Modifier.size(46.dp))
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 }
-            ) {
-                Text(stringResource(R.string.setting_page_config))
             }
         }
     }

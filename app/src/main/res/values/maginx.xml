@@ -1,0 +1,15 @@
+<resources>
+    <string name="maginx_local">On-device AI</string>
+    <string name="maginx_local_detail">Run a supported model privately on this device. Choose an engine to manage downloads.</string>
+    <string name="maginx_cloud">Connected AI</string>
+    <string name="maginx_cloud_detail">Use an online provider. Messages go to the service you choose.</string>
+    <string name="maginx_providers">Choose a provider</string>
+    <string name="maginx_minimize">Minimize</string>
+    <string name="maginx_expand">Expand voice mode</string>
+    <string name="maginx_models">Models</string>
+    <string name="maginx_voice">Voice</string>
+    <string name="maginx_appearance">Appearance</string>
+    <string name="maginx_memory">Memory</string>
+    <string name="maginx_workspaces">Workspaces</string>
+    <string name="maginx_history_error">Could not load chats</string>
+</resources>

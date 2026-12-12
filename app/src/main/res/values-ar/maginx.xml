@@ -1,0 +1,15 @@
+<resources>
+    <string name="maginx_local">ذكاء على الجهاز</string>
+    <string name="maginx_local_detail">شغّل نموذجًا مدعومًا بخصوصية على الجهاز. اختر محركًا لإدارة التنزيلات.</string>
+    <string name="maginx_cloud">ذكاء متصل</string>
+    <string name="maginx_cloud_detail">تُرسل الرسائل إلى الخدمة التي تختارها عبر الإنترنت.</string>
+    <string name="maginx_providers">اختر مزودًا</string>
+    <string name="maginx_minimize">تصغير</string>
+    <string name="maginx_expand">توسيع وضع الصوت</string>
+    <string name="maginx_models">النماذج</string>
+    <string name="maginx_voice">الصوت</string>
+    <string name="maginx_appearance">المظهر</string>
+    <string name="maginx_memory">الذاكرة</string>
+    <string name="maginx_workspaces">مساحات العمل</string>
+    <string name="maginx_history_error">تعذر تحميل المحادثات</string>
+</resources>

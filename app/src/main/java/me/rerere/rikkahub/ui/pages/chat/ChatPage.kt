@@ -198,7 +198,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val inputState = vm.inputState
 
     // 初始化输入状态（处理传入的 files 和 text 参数）
-    LaunchedEffect(files, text) {
+    LaunchedEffect(vm, files, text) {
+        val share = text to files
+        if (vm.appliedShare == share) return@LaunchedEffect
         if (files.isNotEmpty()) {
             // Pair each source URI with its copied local file. createChatFilesByContents may
             // skip failures, so zip by successful copies in order rather than assuming 1:1.
@@ -238,13 +240,14 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     }
                 }
             }
-            inputState.messageContent = parts
+            inputState.messageContent = inputState.messageContent + parts
         }
         text?.base64Decode()?.let { decodedText ->
             if (decodedText.isNotEmpty()) {
-                inputState.setMessageText(decodedText)
+                if (inputState.textContent.text.isEmpty()) inputState.setMessageText(decodedText)
             }
         }
+        vm.appliedShare = share
     }
 
     val chatListState = rememberLazyListState()
