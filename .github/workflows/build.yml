@@ -150,10 +150,13 @@ jobs:
 
       # AGP generates a temporary debug key on the runner. Upload only verified
       # test APKs; don't share the key, sign a release or publish to Releases.
-      - name: Assemble and verify test APKs
+      - name: Assemble test APKs
+        if: env.TEST_APK == 'true'
+        run: bash .github/scripts/gradle-check.sh :app:assembleDebug
+
+      - name: Verify test APKs
         if: env.TEST_APK == 'true'
         run: |
-          ./gradlew :app:assembleDebug --stacktrace
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -printf '%h\n' | sort -V | tail -1)
           mkdir -p release-artifacts
           for abi in arm64-v8a universal; do
@@ -166,6 +169,9 @@ jobs:
           done
           cd release-artifacts
           sha256sum *.apk | tee SHA256SUMS
+          while read -r digest file; do
+            echo "::notice title=$file::Verified debug signature, excp.rikkahub.debug, maginx-Agent. SHA-256: $digest"
+          done < SHA256SUMS
           {
             echo 'Download **maginx-Agent-test** and extract it. Use arm64-v8a for ARM64 phones or universal for x86_64 emulators.'
             echo
@@ -186,7 +192,7 @@ jobs:
 
       - name: Run debug unit tests
         if: env.TEST_APK == 'true'
-        run: ./gradlew :app:testDebugUnitTest :ai:testDebugUnitTest --stacktrace
+        run: bash .github/scripts/gradle-check.sh :app:testDebugUnitTest :ai:testDebugUnitTest
 
       # Regular builds use one Gradle invocation and compile only
       # the shipping variant ("pure": R8 + optimized resource shrinking, keep rules
