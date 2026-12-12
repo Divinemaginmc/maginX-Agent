@@ -82,12 +82,12 @@ export function ChatMessageAvatarRow({
       >
         <img src={orb} alt="" width="30" height="30" className={loading ? "animate-pulse" : ""} />
         Maginx
-        <time
+        {displaySetting?.showTimestamps !== false && <time
           className="text-xs font-normal text-muted-foreground tracking-normal"
           dateTime={message.createdAt}
         >
           {createdAtLabel}
-        </time>
+        </time>}
       </div>
     );
   }

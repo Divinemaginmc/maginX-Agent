@@ -125,6 +125,10 @@
     "clipboard_failed": "请在输入框内粘贴文字。"
   },
   "voice": {
+    "discard": "取消",
+    "read": "朗读",
+    "silence": "停止朗读",
+    "playback_failed": "无法播放此回复。",
     "start": "语音输入",
     "stop": "结束语音输入",
     "listening": "正在听…",

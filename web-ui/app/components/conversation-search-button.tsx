@@ -90,8 +90,8 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
     }
 
     const requestId = ++requestIdRef.current;
+    setSearching(true);
     const timer = window.setTimeout(() => {
-      setSearching(true);
       setError(null);
 
       api
@@ -117,6 +117,7 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
     }, 250);
 
     return () => {
+      requestIdRef.current++;
       window.clearTimeout(timer);
     };
   }, [open, query, t]);

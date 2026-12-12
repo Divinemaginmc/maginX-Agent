@@ -34,6 +34,16 @@ function badRequest(res, status, message) {
 }
 
 export async function chat(req, res) {
+  if (req.method === "GET") {
+    let installed = existsSync(modelPath);
+    try {
+      createRequire(modelPath).resolve("node-llama-cpp");
+    } catch {
+      installed = false;
+    }
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify({ installed }));
+  }
   if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json")) {
     return badRequest(res, 405, "POST JSON required");
   }

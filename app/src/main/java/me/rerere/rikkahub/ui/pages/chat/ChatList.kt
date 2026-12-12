@@ -642,16 +642,13 @@ private fun ChatListPreview(
 ) {
     var searchQuery by remember { mutableStateOf("") }
 
-    // 过滤消息，同时保留原始 index 避免后续 O(n) indexOf 查找
-    // Key by node-count + last-node id to avoid list-reference comparison on every recomp.
-    val nodesKey = conversation.messageNodes.size.toString() +
-        (conversation.messageNodes.lastOrNull()?.id?.toString() ?: "")
-    val filteredMessages = remember(nodesKey, searchQuery) {
-        if (searchQuery.isBlank()) {
-            conversation.messageNodes.mapIndexed { index, node -> index to node }
-        } else {
-            conversation.messageNodes.mapIndexed { index, node -> index to node }
-                .filter { (_, node) -> node.currentMessage.toText().contains(searchQuery, ignoreCase = true) }
+    // Keep indices, not stale node copies: edits and branch changes can reuse IDs.
+    val nodes = conversation.messageNodes
+    val filteredIndices = if (searchQuery.isBlank()) {
+        remember(nodes.size) { nodes.indices.toList() }
+    } else {
+        remember(nodes, searchQuery) {
+            nodes.indices.filter { nodes[it].currentMessage.toText().contains(searchQuery, ignoreCase = true) }
         }
     }
 
@@ -701,10 +698,10 @@ private fun ChatListPreview(
                 .weight(1f),
         ) {
             itemsIndexed(
-                items = filteredMessages,
-                key = { index, item -> item.second.id },
-            ) { _, (originalIndex, node) ->
-                val message = node.currentMessage
+                items = filteredIndices,
+                key = { _, index -> nodes[index].id },
+            ) { _, originalIndex ->
+                val message = nodes[originalIndex].currentMessage
                 val isUser = message.role == me.rerere.ai.core.MessageRole.USER
                 Column(
                     modifier = Modifier
@@ -728,7 +725,7 @@ private fun ChatListPreview(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val highlightColor = MaterialTheme.colorScheme.tertiaryContainer
-                            val highlightedText = remember(searchQuery, message) {
+                            val highlightedText = remember(searchQuery, message, highlightColor) {
                                 val fullText = message.toText().trim().ifBlank { "[...]" }
                                 val messageText = extractMatchingSnippet(
                                     text = fullText,

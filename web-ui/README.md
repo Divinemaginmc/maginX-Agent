@@ -17,6 +17,8 @@ npm run preview
 - Chat history, folders and branches live in the current browser's IndexedDB. Clearing site data removes them. Export important chats from the **+** menu first.
 - For each reply, the browser posts the selected recent messages and attached text to `/api/local/chat` on the app server. Inference runs on that machine, **not** in the phone browser. The server reuses model weights, not chat state. It streams the reply and cancels on disconnect. This is a single-user development/preview server with no authentication. Keep it on a trusted network; do not expose it as a public production API.
 - **Fast**, **Detailed** and **Creative** tune the same small text model. It does not run Android tools or search the web. Files must be UTF-8 text or source code, up to 12 KB each. Replies and input share a 4,096-token window. Shorten large excerpts if they don't fit. The mic uses the browser's speech recognition when available; that service may send audio to the browser vendor and needs microphone permission and a secure context.
+- In **Settings**, **Check connection** checks for the local weights and runtime without sending chat data or generating a reply. If missing, run `npm run setup:local` on the server. The response mode picker syncs with the composer.
+- Dictation shows a live transcript. Cancel restores the original draft; stopping keeps it for review. On supported browsers, the speaker below a reply reads its text aloud via the browser’s speech service, which may use a network voice.
 - The static client alone cannot generate replies. Use the preview command above, not a static file server.
 
 ## Android companion (no Node model)

@@ -38,7 +38,24 @@ async function write(tables: string[], update: (tx: IDBTransaction) => void) {
 
 export const localStore = {
   chat: (id: string) => read<ConversationDto | undefined>("chats", id),
-  chats: () => read<ConversationDto[]>("chats"),
+  // Yield between records instead of cloning every message and attachment at once.
+  async visitChats(visit: (chat: ConversationDto) => void) {
+    const db = await open();
+    return new Promise<void>((resolve, reject) => {
+      const request = db.transaction("chats").objectStore("chats").openCursor();
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return resolve();
+        try {
+          visit(cursor.value);
+          cursor.continue();
+        } catch (error) {
+          reject(error);
+        }
+      };
+    });
+  },
   summaries: () => read<ConversationListDto[]>("summaries"),
   save: (chat: ConversationDto) =>
     write(["chats", "summaries"], (tx) => {

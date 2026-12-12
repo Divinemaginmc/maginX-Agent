@@ -580,3 +580,45 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .folder-tabs > * { min-height: 32px; font-size: 13px; }
 [data-sidebar=menu-button] { height: 42px; border-radius: 12px; font-size: 15px; padding-right: 36px; }
 [data-sidebar=menu-action] { margin-top: 1px; width: 28px; height: 28px; border-radius: 50%; }
+
+.in-chat [data-message-bubble] {
+  min-width: 0;
+  line-height: 1.65;
+}
+.in-chat [data-message-role=user] [data-message-bubble] {
+  background: linear-gradient(125deg, var(--secondary), color-mix(in srgb, var(--primary) 9%, var(--secondary)));
+  border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.in-chat [data-message-role=assistant] [data-has-content=true] {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 14px clamp(14px, 3vw, 20px);
+  border-radius: 5px 22px 22px;
+  box-shadow: 0 4px 16px #132d7408;
+}
+.preferences { max-height: 90dvh; }
+.model-setup { background: var(--muted); border-radius: 16px; padding: 14px; font-size: 14px; }
+.model-setup .mode-picker { display: flex; align-items: center; gap: 6px; padding: 9px; border-radius: 12px; background: var(--card); }
+.model-setup > button { color: var(--primary); margin-top: 10px; font-weight: 550; }
+.model-setup p { margin-top: 4px; }
+.voice-session {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 32px;
+  background: radial-gradient(ellipse at 50% 30%, var(--secondary), var(--background) 72%);
+  min-height: min(560px, 92dvh);
+  max-height: 94dvh;
+  overflow: auto;
+}
+.voice-session img { width: min(48vw, 32dvh, 200px); }
+.voice-session p { min-height: 3em; max-height: 18dvh; overflow: auto; text-align: center; overflow-wrap: anywhere; width: 100%; }
+.voice-session button { padding: 12px 18px; border-radius: 28px; background: var(--secondary); }
+.voice-session button:last-child { background: var(--primary); color: var(--primary-foreground); }
+@media (prefers-reduced-motion: no-preference) {
+  .voice-session img { animation: maginx-breathe 2.6s ease-in-out infinite alternate; }
+  @keyframes maginx-breathe { from { transform: scale(.9); } to { transform: scale(1.06); } }
+}

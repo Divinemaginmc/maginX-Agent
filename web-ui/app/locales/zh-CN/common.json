@@ -121,6 +121,13 @@
     "unlock_failed": "Web API 解锁失败。"
   },
   "maginx": {
+    "timestamps": "显示时间",
+    "model": "本地模型",
+    "installed": "已安装",
+    "missing": "未安装 · 在服务器运行 npm run setup:local",
+    "check": "检查连接",
+    "checking": "检查中…",
+    "unavailable": "无法连接服务器",
     "folders": "文件夹",
     "source": "源代码",
     "settings": "设置",

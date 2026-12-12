@@ -1,3 +1,4 @@
+import { ReadAloud } from "./read-aloud";
 import * as React from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -366,6 +367,7 @@ const ChatMessageActionsRow = React.memo(({
         <Copy className="size-3.5" />
       </Button>
 
+      {message.role === "ASSISTANT" && !loading && <ReadAloud message={message} />}
       {canEdit && (
         <Button
           aria-label={t("chat_message.edit_message")}
@@ -572,6 +574,7 @@ export const ChatMessage = React.memo(({
         <div className={cn("flex w-full", isUser ? "justify-end" : "justify-start")}>
           <div
             data-message-bubble
+            data-has-content={hasMessageContent}
             className={cn(
               "flex flex-col gap-2 text-sm",
               isUser ? "max-w-[85%] rounded-lg bg-muted px-4 py-3" : "w-full",

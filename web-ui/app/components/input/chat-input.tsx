@@ -1,3 +1,6 @@
+import { orb } from "~/brand";
+import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
+import { stopReading } from "../message/read-aloud";
 import * as React from "react";
 
 import { useDictation } from "~/hooks/use-dictation";
@@ -735,10 +738,23 @@ function ChatInputInner({
                 aria-pressed={dictation.listening}
                 title={t(dictation.listening ? "voice.stop" : "voice.start")}
                 type="button" className="dictate" disabled={!canUseQuickMessage}
-                onClick={() => dictation.toggle(value, onValueChange)}
+                onClick={() => { stopReading(); dictation.toggle(value, onValueChange); }}
               >
                 {dictation.listening ? <Square fill="currentColor" size={16} /> : <Mic size={21} />}
               </button>
+              {dictation.listening && (
+                <Dialog open onOpenChange={(open) => { if (!open) dictation.discard(onValueChange); }}>
+                  <DialogContent className="voice-session" aria-describedby={undefined} showCloseButton={false}>
+                    <img src={orb} alt="" />
+                    <DialogTitle>{t("voice.listening")}</DialogTitle>
+                    <p ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }}>{value}</p>
+                    <div className="flex gap-3">
+                      <button type="button" onClick={() => dictation.discard(onValueChange)}>{t("voice.discard")}</button>
+                      <button type="button" onClick={() => dictation.toggle(value, onValueChange)}>{t("voice.stop")}</button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              )}
               <button
                 aria-label={t(canStop ? "chat.stop" : "chat.send")}
                 title={canStop ? t("chat.stop") : sendHint}

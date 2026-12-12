@@ -1,5 +1,11 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +19,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +46,28 @@ internal fun VoiceModeRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(HugeIcons.Voice, contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+            if (isError) {
+                Icon(HugeIcons.Voice, contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+            } else {
+                val pulse = rememberInfiniteTransition(label = "Voice orb").animateFloat(
+                    initialValue = 0.84f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(if (state.phase == VoicePhase.Speaking) 420 else 1300),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "Voice activity",
+                )
+                Image(
+                    painter = painterResource(R.drawable.maginx_orb),
+                    contentDescription = null,
+                    // Read the animation in the layer, not during composer layout.
+                    modifier = Modifier.size(56.dp).graphicsLayer {
+                        scaleX = pulse.value
+                        scaleY = pulse.value
+                    },
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.chat_page_voice_title), style = MaterialTheme.typography.labelLarge, color = statusColor)
                 Text(

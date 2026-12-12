@@ -28,17 +28,12 @@ data class ConversationSizeInfo(
 
 @Composable
 fun rememberConversationSizeInfo(conversation: Conversation): ConversationSizeInfo {
-    // Key by node count + last node's id to avoid list-reference comparison on every recomp.
-    val nodesKey = conversation.messageNodes.size.toString() +
-        (conversation.messageNodes.lastOrNull()?.id?.toString() ?: "")
-    return remember(nodesKey) {
-        val nodeCount = conversation.messageNodes.size
-        val lastAssistantInputTokens = conversation.messageNodes.asReversed()
-            .map { it.currentMessage }
-            .firstOrNull { it.role == MessageRole.ASSISTANT }
-            ?.usage
-            ?.promptTokens
-            ?: 0
+    // Usage can arrive on the final streaming update without adding a new node.
+    val nodeCount = conversation.messageNodes.size
+    val lastAssistantInputTokens = conversation.messageNodes
+        .lastOrNull { it.currentMessage.role == MessageRole.ASSISTANT }
+        ?.currentMessage?.usage?.promptTokens ?: 0
+    return remember(nodeCount, lastAssistantInputTokens) {
         val exceedNodeCountThreshold = nodeCount > MESSAGE_NODE_WARNING_THRESHOLD
         val exceedInputTokenThreshold = lastAssistantInputTokens > LAST_ASSISTANT_INPUT_TOKEN_WARNING_THRESHOLD
         ConversationSizeInfo(

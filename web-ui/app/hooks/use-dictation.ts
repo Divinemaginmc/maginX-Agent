@@ -15,6 +15,7 @@ interface Recognition {
 
 export function useDictation(draftKey: string | null) {
   const { t, i18n } = useTranslation("input");
+  const original = useRef("");
   const active = useRef<Recognition | null>(null);
   const [listening, setListening] = useState(false);
 
@@ -40,6 +41,7 @@ export function useDictation(draftKey: string | null) {
       toast.info(t("voice.unsupported"));
       return;
     }
+    original.current = value;
     const recognizer = new Recognizer();
     recognizer.lang = i18n.language;
     recognizer.interimResults = true;
@@ -73,5 +75,10 @@ export function useDictation(draftKey: string | null) {
       toast.error(t("voice.failed"));
     }
   }
-  return { toggle, listening, cancel };
+  function discard(onChange: (text: string) => void) {
+    if (!active.current) return;
+    cancel();
+    onChange(original.current);
+  }
+  return { toggle, listening, cancel, discard };
 }

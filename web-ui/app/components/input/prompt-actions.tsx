@@ -13,7 +13,7 @@ import {
   TextSelect,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { starters } from "~/brand";
 import {
@@ -107,12 +107,23 @@ export function PromptTools({ onPick, disabled }: InsertProps) {
 
 const modes = { fast: Zap, detailed: ListTree, creative: Palette };
 
+function subscribeMode(listener: () => void) {
+  window.addEventListener("maginx:mode", listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener("maginx:mode", listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function readMode(): keyof typeof modes {
+  const saved = localStorage.getItem("maginx:mode");
+  return saved && Object.hasOwn(modes, saved) ? (saved as keyof typeof modes) : "fast";
+}
+
 export function ResponseMode({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation("input");
-  const [mode, setMode] = useState(() => {
-    const saved = localStorage.getItem("maginx:mode");
-    return saved && Object.hasOwn(modes, saved) ? (saved as keyof typeof modes) : "fast";
-  });
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => "fast" as const);
   const Current = modes[mode];
   return (
     <DropdownMenu>
@@ -143,8 +154,8 @@ export function ResponseMode({ disabled }: { disabled: boolean }) {
           <DropdownMenuItem
             key={key}
             onSelect={() => {
-              setMode(key as keyof typeof modes);
               localStorage.setItem("maginx:mode", key);
+              window.dispatchEvent(new Event("maginx:mode"));
             }}
           >
             <Icon />

@@ -367,7 +367,7 @@ function useConversationDetail(activeId: string | null, updateSummary: Conversat
               updateSummary(toConversationSummaryUpdate(data.conversation));
             }
             receivedSnapshot = true;
-            useAppStore.getState().setClockOffset(data.serverTime);
+            if (!__STANDALONE__) useAppStore.getState().setClockOffset(data.serverTime);
             setDetail(data.conversation);
             setDetailError(null);
             setDetailLoading(false);
@@ -590,6 +590,19 @@ const ConversationTimeline = React.memo(
     ) => Promise<void>;
   }) => {
     const { t } = useTranslation("page");
+    // Streaming replaces only the current message. Avoid rescanning Markdown
+    // from all previous turns on every update; discard previews on locale changes.
+    const previewFor = React.useMemo(() => {
+      const previews = new WeakMap<MessageDto, string>();
+      return (message: MessageDto) => {
+        let preview = previews.get(message);
+        if (preview === undefined) {
+          preview = getQuickJumpPreview(message, t);
+          previews.set(message, preview);
+        }
+        return preview;
+      };
+    }, [t]);
     const canQuickJump =
       Boolean(activeId) && !detailLoading && !detailError && selectedNodeMessages.length > 4;
     const assistant = React.useMemo(() => {
@@ -671,7 +684,7 @@ const ConversationTimeline = React.memo(
                 </div>
               );
             })}
-          {!detailLoading && !detailError && activeId && isGenerating && (
+          {!detailLoading && !detailError && activeId && isGenerating && selectedNodeMessages.at(-1)?.message.role !== "ASSISTANT" && (
             <div className="flex items-start py-2">
               <TypingIndicator className="px-1 py-2" />
             </div>
@@ -683,7 +696,7 @@ const ConversationTimeline = React.memo(
             items={selectedNodeMessages.map(({ message }) => ({
               id: message.id,
               role: message.role,
-              preview: getQuickJumpPreview(message, t),
+              preview: previewFor(message),
             }))}
           />
         ) : null}

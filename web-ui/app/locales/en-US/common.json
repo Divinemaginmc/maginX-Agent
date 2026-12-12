@@ -121,6 +121,13 @@
     "unlock_failed": "Failed to unlock Web API access."
   },
   "maginx": {
+    "timestamps": "Show timestamps",
+    "model": "Local model",
+    "installed": "Installed",
+    "missing": "Not installed · Run npm run setup:local on the server",
+    "check": "Check connection",
+    "checking": "Checking…",
+    "unavailable": "Server unavailable",
     "folders": "Folders",
     "source": "Source code",
     "settings": "Settings",

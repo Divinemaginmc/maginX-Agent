@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ResponseMode } from "./input/prompt-actions";
 import { horizon } from "~/brand";
 import { Languages, Laptop, Moon, Plus, SquarePen, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +14,39 @@ import { useSettingsStore } from "~/stores";
 import Logo from "./logo";
 
 const appearances = { light: Sun, dark: Moon, system: Laptop };
+
+function ModelSetup() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<"checking" | "installed" | "missing" | "unavailable" | null>(
+    null,
+  );
+  async function check() {
+    setStatus("checking");
+    try {
+      const response = await fetch("/api/local/chat", { signal: AbortSignal.timeout(8000) });
+      const result = await response.json();
+      if (!response.ok || typeof result.installed !== "boolean") throw new Error();
+      setStatus(result.installed ? "installed" : "missing");
+    } catch {
+      setStatus("unavailable");
+    }
+  }
+  return (
+    <section className="model-setup">
+      <div className="preference-row">
+        <span>
+          {t("maginx.model")}
+          <strong className="block">Qwen3 0.6B</strong>
+        </span>
+        <ResponseMode disabled={false} />
+      </div>
+      <button type="button" disabled={status === "checking"} onClick={check}>
+        {t("maginx.check")}
+      </button>
+      {status && <p role="status">{t(`maginx.${status}`)}</p>}
+    </section>
+  );
+}
 
 export function Preferences({ drawer = false }: { drawer?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -76,12 +111,30 @@ export function Preferences({ drawer = false }: { drawer?: boolean }) {
             />
           </label>
         )}
+        {__STANDALONE__ && display && settings && (
+          <label className="preference-row">
+            {t("maginx.timestamps")}
+            <Switch
+              checked={display.showTimestamps !== false}
+              onCheckedChange={(checked) => {
+                localStorage.setItem("maginx:time", String(checked));
+                setSettings({
+                  ...settings,
+                  displaySetting: { ...display, showTimestamps: checked },
+                });
+              }}
+            />
+          </label>
+        )}
+        {__STANDALONE__ && <ModelSetup />}
         <div className="app-details">
           <Logo />
-          {currentModel && <span>{currentModel.displayName || currentModel.modelId}</span>}
+          {!__STANDALONE__ && currentModel && (
+            <span>{currentModel.displayName || currentModel.modelId}</span>
+          )}
           <p>{t(__STANDALONE__ ? "maginx.storage" : "maginx.phone")}</p>
           <a
-            href="https://github.com/Divinemaginmc/Maginx-agent-pure"
+            href="https://github.com/Divinemaginmc/maginX-Agent"
             target="_blank"
             rel="noreferrer"
             className="underline underline-offset-4"

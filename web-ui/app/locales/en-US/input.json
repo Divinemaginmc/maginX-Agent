@@ -125,6 +125,10 @@
     "clipboard_failed": "Use Paste in the message box to add clipboard text."
   },
   "voice": {
+    "discard": "Cancel",
+    "read": "Read aloud",
+    "silence": "Stop reading",
+    "playback_failed": "Unable to play this reply.",
     "start": "Dictate",
     "stop": "Stop dictating",
     "listening": "Listening…",

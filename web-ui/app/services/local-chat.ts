@@ -1,5 +1,6 @@
 /** Browser-owned conversations for the standalone build. The Android client uses
  * the Ktor transport instead; both expose the same DTOs to the UI. */
+import { streamPaint } from "./stream-paint";
 import type { Options } from "ky";
 import { toast } from "sonner";
 import { v4 as uuid } from "uuid";
@@ -90,7 +91,11 @@ export function subscribeLocal<T>(url: string, callbacks: SSECallbacks<T>, signa
       const sendOnEnter = localStorage.getItem("maginx:enter") !== "false";
       send("settings", {
         ...settings,
-        displaySetting: { ...settings.displaySetting, sendOnEnter },
+        displaySetting: {
+          ...settings.displaySetting,
+          sendOnEnter,
+          showTimestamps: localStorage.getItem("maginx:time") !== "false",
+        },
       });
     });
   }
@@ -186,6 +191,9 @@ async function generate(chat: ConversationDto, previous: MessageNodeDto[]) {
   const reply = message("ASSISTANT", []);
   const branch = previous.length ? changeBranch(previous, 0, reply)[0] : node(reply);
   let text = "";
+  const paint = streamPaint(() => {
+    if (active.get(chat.id) === running) update(false);
+  });
   function update(finished: boolean) {
     const msg: MessageDto = {
       ...reply,
@@ -218,21 +226,18 @@ async function generate(chat: ConversationDto, previous: MessageNodeDto[]) {
     }
     if (!response.body) throw new Error("No reply received. Try again.");
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let lastPaint = 0;
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
       text += chunk.value;
-      if (Date.now() - lastPaint >= 50) {
-        update(false);
-        lastPaint = Date.now();
-      }
+      paint.schedule();
     }
     if (!text.trim()) throw new Error("No reply received. Try again.");
   } catch (error) {
     if (!controller.signal.aborted)
       toast.error(error instanceof Error ? error.message : "Could not generate a reply.");
   } finally {
+    paint.cancel();
     // A deleted conversation must not be resurrected by a late stream callback.
     if (active.get(chat.id) === running) {
       if (text.trim()) update(true);
@@ -256,12 +261,14 @@ async function startTurn(chat: ConversationDto, previous: MessageNodeDto[] = [])
 
 async function search(query: string) {
   const results: MessageSearchResultDto[] = [];
-  for (const chat of await db.chats()) {
+  const keyword = query.toLowerCase();
+  await db.visitChats((chat) => {
+    const titleMatch = chat.title.toLowerCase().includes(keyword);
     for (const node of chat.messages) {
       const message = selected(node);
       const text = plainText(message.parts);
-      const index = text.toLowerCase().indexOf(query.toLowerCase());
-      if (index < 0 && !chat.title.toLowerCase().includes(query.toLowerCase())) continue;
+      const index = text.toLowerCase().indexOf(keyword);
+      if (index < 0 && !titleMatch) continue;
       const snippet =
         index < 0
           ? text.slice(0, 96)
@@ -278,7 +285,7 @@ async function search(query: string) {
       });
       break;
     }
-  }
+  });
   return results.sort((a, b) => b.updateAt - a.updateAt);
 }
 
@@ -307,7 +314,7 @@ export async function localDelete(url: string) {
   const [resource, id, action, messageId] = url.split("/");
   if (resource === "files") return; // Draft files live solely in their message parts.
   if (resource === "folders") {
-    const chats = (await db.chats()).filter((c) => c.folderId === id);
+    const chats = (await db.summaries()).filter((c) => c.folderId === id);
     for (const chat of chats)
       await localPost(`conversations/${chat.id}/folder`, { folderId: null });
     return db.removeFolder(id);
