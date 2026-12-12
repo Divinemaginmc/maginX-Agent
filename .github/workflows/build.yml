@@ -5,6 +5,8 @@ on:
     branches:
       - master
       - 'feat/**'
+      # Branch builds for phone testing use the debug key, never a release key.
+      - 'arena/**'
       # Maintenance branches (CI tweaks, dependency bumps, docs) build too — they
       # are still code that will be merged, so they deserve the same gate.
       - 'chore/**'
@@ -27,6 +29,11 @@ on:
       - 'LICENSE'
       - '.gitignore'
   workflow_dispatch:
+    inputs:
+      test_apk:
+        type: boolean
+        description: Build an installable debug APK for testing instead of unsigned Pure
+        default: false
 
 permissions:
   contents: read
@@ -37,7 +44,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: assemblePure + unit tests
+    name: Android APK + unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 150
     # NDK >= r23 reads this and, when ccache is on PATH, routes the C/C++
@@ -45,6 +52,7 @@ jobs:
     # units x arm64-v8a + x86_64) is by far the longest pole, so a warm ccache
     # turns a full native compile into a near-noop.
     env:
+      TEST_APK: ${{ inputs.test_apk || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/arena/')) }}
       ANDROID_USE_CCACHE: '1'
       CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
@@ -140,7 +148,41 @@ jobs:
             bun install
           fi
 
-      # Single Gradle invocation: one daemon, one configuration phase. Build only
+      # AGP generates a temporary debug key on the runner. Upload only verified
+      # test APKs; don't share the key, sign a release or publish to Releases.
+      - name: Assemble and verify test APKs
+        if: env.TEST_APK == 'true'
+        run: |
+          ./gradlew :app:assembleDebug --stacktrace
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -printf '%h\n' | sort -V | tail -1)
+          mkdir -p release-artifacts
+          for abi in arm64-v8a universal; do
+            apk="release-artifacts/maginx-Agent-$abi-debug.apk"
+            cp "app/build/outputs/apk/debug/app-$abi-debug.apk" "$apk"
+            "$tools/apksigner" verify --verbose --print-certs "$apk"
+            "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+            grep "^package: name='excp.rikkahub.debug'" "$RUNNER_TEMP/badging.txt"
+            grep "^application-label:'maginx-Agent'" "$RUNNER_TEMP/badging.txt"
+          done
+          cd release-artifacts
+          sha256sum *.apk | tee SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload signed test APKs
+        if: env.TEST_APK == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: maginx-Agent-test
+          path: release-artifacts/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run debug unit tests
+        if: env.TEST_APK == 'true'
+        run: ./gradlew :app:testDebugUnitTest :ai:testDebugUnitTest --stacktrace
+
+      # Regular builds use one Gradle invocation and compile only
       # the shipping variant ("pure": R8 + optimized resource shrinking, keep rules
       # in src/main/keepRules) and run the JVM unit tests against that same variant.
       # The old debug build is gone on purpose: it compiled every library subproject
@@ -153,6 +195,7 @@ jobs:
       # :ai never executed in CI. They are plain JVM tests (android.util.Log is
       # stubbed via returnDefaultValues), so this is seconds, not minutes.
       - name: Assemble pure APK + unit tests
+        if: env.TEST_APK != 'true'
         env:
           # Fast lane: a push to a non-master branch (feat/**) skips the release
           # lint pass. master pushes and pull requests keep lintVital as the
@@ -167,6 +210,7 @@ jobs:
           ./gradlew :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest $FLAGS --stacktrace
 
       - name: Show pure APK sizes
+        if: env.TEST_APK != 'true'
         run: ls -la app/build/outputs/apk/pure/*.apk || true
 
       - name: Show ccache stats
@@ -174,6 +218,7 @@ jobs:
         run: ccache -s -v || true
 
       - name: Upload pure APK
+        if: env.TEST_APK != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: apk-pure
