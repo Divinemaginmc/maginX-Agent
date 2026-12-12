@@ -220,7 +220,6 @@ private fun ChatListNormal(
 ) {
     val scope = rememberCoroutineScope()
     val loadingState by rememberUpdatedState(loading)
-    var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
     val activity = LocalContext.current as? me.rerere.rikkahub.RouteActivity
@@ -303,18 +302,6 @@ private fun ChatListNormal(
                         AutoFollowAction.NONE -> Unit
                     }
                 }
-            }
-        }
-
-        // 判断最近是否滚动
-        LaunchedEffect(state.isScrollInProgress) {
-            if (state.isScrollInProgress) {
-                isRecentScroll = true
-                delay(1500)
-                isRecentScroll = false
-            } else {
-                delay(1500)
-                isRecentScroll = false
             }
         }
 
@@ -553,12 +540,23 @@ private fun ChatListNormal(
             val captureProgress = LocalScrollCaptureInProgress.current
 
             // 消息快速跳转
-            MessageJumper(
-                show = isRecentScroll && !state.isScrollInProgress && settings.displaySetting.showMessageJumper && !captureProgress,
-                onLeft = settings.displaySetting.messageJumperOnLeft,
-                scope = scope,
-                state = state
-            )
+            if (settings.displaySetting.showMessageJumper && !captureProgress) {
+                var recentlyScrolled by remember(state) { mutableStateOf(false) }
+                val scrolling = state.isScrollInProgress
+                LaunchedEffect(scrolling) {
+                    if (scrolling) recentlyScrolled = true
+                    else if (recentlyScrolled) {
+                        delay(1500)
+                        recentlyScrolled = false
+                    }
+                }
+                MessageJumper(
+                    show = recentlyScrolled && !scrolling,
+                    onLeft = settings.displaySetting.messageJumperOnLeft,
+                    scope = scope,
+                    state = state,
+                )
+            }
 
             // Suggestion
             if (conversation.chatSuggestions.isNotEmpty() && !captureProgress) {

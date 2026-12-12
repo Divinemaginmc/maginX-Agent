@@ -3,7 +3,7 @@ package me.rerere.rikkahub.ui.components.ai
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -21,7 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +34,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEach
 import androidx.core.content.FileProvider
 import androidx.core.net.toFile
 import androidx.core.net.toUri
@@ -61,7 +60,8 @@ internal fun MediaFileInputRow(
     val filesManager: FilesManager = koinInject()
     val context = LocalContext.current
     val toaster = LocalToaster.current
-    val managedFiles by filesManager.observe().collectAsState(initial = emptyList())
+    val uploads = remember(filesManager) { filesManager.observe() }
+    val managedFiles by uploads.collectAsStateWithLifecycle(initialValue = emptyList())
     val displayNameByRelativePath = remember(managedFiles) {
         managedFiles.associate { it.relativePath to it.displayName }
     }
@@ -99,14 +99,13 @@ internal fun MediaFileInputRow(
         }
     }
 
-    Row(
+    // Bound thumbnail work to the visible strip. A URL can appear twice in a draft,
+    // so use positional keys rather than assuming URLs are unique.
+    LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 6.dp)
-            .horizontalScroll(rememberScrollState())
+        modifier = Modifier.fillMaxWidth().padding(6.dp),
     ) {
-        state.messageContent.fastForEach { part ->
+        items(state.messageContent, contentType = { it::class }) { part ->
             when (part) {
                 is UIMessagePart.Image -> {
                     AttachmentChip(
@@ -201,7 +200,7 @@ private fun AttachmentChip(
     val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier
-                .height(44.dp)
+                .height(48.dp)
                 .padding(start = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -212,12 +211,12 @@ private fun AttachmentChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.widthIn(min = 40.dp, max = 180.dp),
+                modifier = Modifier.widthIn(min = 40.dp, max = 146.dp),
             )
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .size(26.dp)
+                    .size(36.dp)
                     .clickable(onClick = onRemove),
                 contentAlignment = Alignment.Center
             ) {

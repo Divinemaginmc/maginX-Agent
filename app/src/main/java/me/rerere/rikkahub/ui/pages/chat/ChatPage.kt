@@ -37,6 +37,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -172,9 +173,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
         }
     }
 
-    // Clear input focus so popup transitions cannot reopen the keyboard.
-    LaunchedEffect(drawerState.isOpen) {
-        if (drawerState.isOpen) {
+    // React to the opening intent, not every frame of the drag or its final settle.
+    val drawerVisible by remember(drawerState) {
+        derivedStateOf { drawerState.isOpen || drawerState.targetValue == DrawerValue.Open }
+    }
+    LaunchedEffect(drawerVisible) {
+        if (drawerVisible) {
             focusManager.clearFocus(force = true)
             softwareKeyboardController?.hide()
         }
@@ -307,7 +311,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     ChatDrawerContent(
                         navController = navController,
                         current = conversation,
-                        loadHistory = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
+                        loadHistory = drawerVisible,
                         vm = vm,
                         settings = setting,
                         hazeState = hazeState,

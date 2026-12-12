@@ -598,7 +598,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   border-radius: 5px 22px 22px;
   box-shadow: 0 4px 16px #132d7408;
 }
-.preferences { max-height: 90dvh; }
+@media (max-height: 680px) {
+  .preferences { padding: 18px; gap: 10px; }
+  .preferences .app-details { gap: 8px; padding-top: 12px; }
+  .preferences .appearance button { padding-block: 8px; }
+}
 .model-setup { background: var(--muted); border-radius: 16px; padding: 14px; font-size: 14px; }
 .model-setup .mode-picker { display: flex; align-items: center; gap: 6px; padding: 9px; border-radius: 12px; background: var(--card); }
 .model-setup > button { color: var(--primary); margin-top: 10px; font-weight: 550; }
