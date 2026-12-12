@@ -1,5 +1,16 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -139,6 +150,7 @@ internal fun MaginxWelcome(
     onSetup: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     val dark = LocalDarkMode.current
     BoxWithConstraints(
@@ -172,7 +184,10 @@ internal fun MaginxWelcome(
                 starters.forEach { starter ->
                     val prompt = stringResource(starter.prompt)
                     Surface(
-                        onClick = { onPrompt(prompt) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPrompt(prompt)
+                        },
                         shape = CircleShape,
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.outlineVariant),
@@ -225,7 +240,24 @@ private fun Greeting(compact: Boolean, wide: Boolean) {
 
 /** The expensive glass and particle effects are pre-rendered, not per-frame shaders. */
 @Composable
-private fun CompanionArt(diameter: Dp) {
+internal fun CompanionArt(diameter: Dp, phase: VoicePhase = VoicePhase.Off) {
+    // A finite welcome rise; only a live session sustains motion. These are phase
+    // cues, not an amplitude meter. Compose animations follow the system duration scale.
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { rise.animateTo(1f, tween(260)) }
+    val breath = if (phase == VoicePhase.Off || phase == VoicePhase.Error) null else {
+        val period = when (phase) {
+            VoicePhase.Speaking -> 620
+            VoicePhase.Transcribing -> 920
+            VoicePhase.Listening -> 1800
+            else -> 1300
+        }
+        rememberInfiniteTransition(label = "Voice stage").animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(period), RepeatMode.Reverse),
+            label = "Companion breath",
+        )
+    }
     val dark = LocalDarkMode.current
     Box(
         modifier = Modifier.fillMaxWidth().height(diameter * 1.55f),
@@ -234,7 +266,9 @@ private fun CompanionArt(diameter: Dp) {
         Image(
             painterResource(R.drawable.maginx_wave),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (breath == null) 1f else 0.68f + breath.value * 0.32f
+            },
             contentScale = ContentScale.Crop,
             alpha = if (dark) 0.28f else 0.58f,
         )
@@ -262,6 +296,14 @@ private fun CompanionArt(diameter: Dp) {
             sparkle(1.68f, -0.9f, 0.09f, Color(0xFF94A4FF))
             drawCircle(Color(0xFF89AFFF), 2.dp.toPx(), center + Offset(-1.2f, -0.8f) * radius)
         }
-        Image(painterResource(R.drawable.maginx_orb), contentDescription = null, modifier = Modifier.size(diameter))
+        Image(
+            painterResource(R.drawable.maginx_orb), contentDescription = null,
+            modifier = Modifier.size(diameter).graphicsLayer {
+                val pulse = breath?.value ?: 0f
+                translationY = (1f - rise.value) * 8.dp.toPx() - pulse * 4.dp.toPx()
+                scaleX = 0.94f + rise.value * 0.06f + pulse * 0.035f
+                scaleY = scaleX
+            },
+        )
     }
 }

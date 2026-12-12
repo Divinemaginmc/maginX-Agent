@@ -819,6 +819,7 @@ private fun ChatFilesPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val voiceState by vm.voiceSession.state.collectAsStateWithLifecycle()
+    val voiceNav = LocalNavController.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var showInjectionSheet by remember { mutableStateOf(false) }
@@ -873,15 +874,17 @@ private fun ChatFilesPickerSheet(
             onPickVideo = attachmentPickerActions.onPickVideo,
             onPickAudio = attachmentPickerActions.onPickAudio,
             onPickFile = attachmentPickerActions.onPickFile,
-            onStartVoiceMode = if (
-                setting.getSelectedASRProvider()?.supportsServerVadVoiceMode == true &&
-                voiceState.phase == VoicePhase.Off
-            ) {
+            onStartVoiceMode = if (voiceState.phase == VoicePhase.Off) {
                 {
                     dismissAll()
                     focusManager.clearFocus(force = true)
                     keyboardController?.hide()
-                    onStartVoiceMode()
+                    when {
+                        !setting.hasConfiguredModel() -> voiceNav.navigate(Screen.GettingStarted)
+                        setting.getSelectedASRProvider()?.supportsServerVadVoiceMode != true ->
+                            voiceNav.navigate(Screen.SettingSpeech)
+                        else -> onStartVoiceMode()
+                    }
                 }
             } else null,
         )

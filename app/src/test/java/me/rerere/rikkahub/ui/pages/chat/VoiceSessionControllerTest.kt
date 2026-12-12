@@ -154,6 +154,7 @@ class VoiceSessionControllerTest {
             assertEquals(2, rig.replies.size)
             assertTrue(speaking.disposed)
             assertEquals(VoicePhase.Speaking, rig.voice.state.value.phase)
+            assertEquals("reply one", rig.voice.state.value.transcript)
             rig.playback.complete(Unit)
             rig.recorder(speaking)
         } finally { rig.close() }
@@ -175,6 +176,7 @@ class VoiceSessionControllerTest {
             assertTrue(idle.disposed)
             assertEquals(listOf("reply one"), rig.spoken)
             assertEquals(VoicePhase.Speaking, rig.voice.state.value.phase)
+            assertEquals("reply one", rig.voice.state.value.transcript)
             rig.playback.complete(Unit)
             awaitCondition { rig.spoken.size == 2 }
             assertEquals(listOf("reply one", "reply two"), rig.spoken)
