@@ -86,12 +86,12 @@ class OpenAIProvider(
             val modelsUrl = if (providerSetting.baseUrl.contains("openrouter.ai")) {
                 "${providerSetting.baseUrl}/models?output_modalities=text,image"
             } else {
-                "${providerSetting.baseUrl}/models"
+                "${providerSetting.baseUrl.trimEnd('/')}/models"
             }
             val request = Request.Builder()
                 .url(modelsUrl)
                 .headers(providerSetting.mergeCustomHeaders())
-                .addHeader("Authorization", "Bearer $key")
+                .optionalBearer(key)
                 .get()
                 .build()
 
@@ -127,6 +127,7 @@ class OpenAIProvider(
                 error("Failed to get models: response has no `data` field")
             }
 
+            KeylessGateway.from(providerSetting)?.let { return@withContext it.catalog(data) }
             val isOpenRouter = providerSetting.baseUrl.contains("openrouter.ai", ignoreCase = true)
             data.mapNotNull { modelJson ->
                 val modelObj = modelJson.jsonObject
@@ -153,7 +154,7 @@ class OpenAIProvider(
         val request = Request.Builder()
             .url(url)
             .headers(providerSetting.mergeCustomHeaders())
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .get()
             .build()
         val response = client.newCall(request).await()
@@ -282,7 +283,7 @@ class OpenAIProvider(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}/images/generations")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .post(requestBody.toRequestBody("application/json".toMediaType()))
             .configureReferHeaders(providerSetting.baseUrl)
@@ -376,7 +377,7 @@ class OpenAIProvider(
         val submitRequest = Request.Builder()
             .url("$root$path")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .apply { if (!multimodal) addHeader("X-DashScope-Async", "enable") }
             .post(json.encodeToString(submitBody).toRequestBody("application/json".toMediaType()))
@@ -418,7 +419,7 @@ class OpenAIProvider(
     ): List<ImageGenerationItem> {
         val taskRequest = Request.Builder()
             .url("$root${dashScopeTaskPath(taskId)}")
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .build()
 
         repeat(DASHSCOPE_POLL_ATTEMPTS) {
@@ -470,7 +471,7 @@ class OpenAIProvider(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}/images")
             .headers(params.customHeaders.toHeaders())
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .post(json.encodeToString(body).toRequestBody("application/json".toMediaType()))
             .configureReferHeaders(providerSetting.baseUrl)
@@ -500,7 +501,7 @@ class OpenAIProvider(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}${providerSetting.chatCompletionsPath}")
             .headers(params.customHeaders.toHeaders())
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .post(json.encodeToString(body).toRequestBody("application/json".toMediaType()))
             .configureReferHeaders(providerSetting.baseUrl)
@@ -531,7 +532,7 @@ class OpenAIProvider(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}${providerSetting.chatCompletionsPath}")
             .headers(params.customHeaders.toHeaders())
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .post(json.encodeToString(body).toRequestBody("application/json".toMediaType()))
             .configureReferHeaders(providerSetting.baseUrl)
@@ -645,7 +646,7 @@ class OpenAIProvider(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}/images/edits")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .post(bodyBuilder.build())
             .configureReferHeaders(providerSetting.baseUrl)
             .build()
@@ -767,7 +768,7 @@ class OpenAIProvider(
         val submitRequest = Request.Builder()
             .url("$root$path")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .addHeader("X-DashScope-Async", "enable")
             .post(json.encodeToString(submitBody).toRequestBody("application/json".toMediaType()))
@@ -784,7 +785,7 @@ class OpenAIProvider(
 
         val pollRequest = Request.Builder()
             .url("$root${dashScopeTaskPath(taskId)}")
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .build()
 
         repeat(DASHSCOPE_VIDEO_POLL_ATTEMPTS) {
@@ -835,7 +836,7 @@ class OpenAIProvider(
         val createRequest = Request.Builder()
             .url("$base$VOLCENGINE_CREATE_VIDEO_TASK_PATH")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .post(json.encodeToString(createBody).toRequestBody("application/json".toMediaType()))
             .build()
@@ -854,7 +855,7 @@ class OpenAIProvider(
 
         val pollRequest = Request.Builder()
             .url("$base${volcengineVideoTaskPath(taskId)}")
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .build()
 
         repeat(VOLCENGINE_VIDEO_POLL_ATTEMPTS) {
@@ -1166,7 +1167,7 @@ class OpenAIProvider(
     /** A bearer-authenticated JSON `Request.Builder` for the native video APIs above. */
     private fun authorizedJsonRequest(url: String, key: String): Request.Builder = Request.Builder()
         .url(url)
-        .addHeader("Authorization", "Bearer $key")
+        .optionalBearer(key)
         .addHeader("Content-Type", "application/json")
 
     /**
@@ -1278,7 +1279,7 @@ class OpenAIProvider(
         val submitRequest = Request.Builder()
             .url("$root$path")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .addHeader("Authorization", "Bearer $key")
+            .optionalBearer(key)
             .addHeader("Content-Type", "application/json")
             .apply { if (!multimodal) addHeader("X-DashScope-Async", "enable") }
             .post(json.encodeToString(submitBody).toRequestBody("application/json".toMediaType()))

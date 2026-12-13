@@ -1645,6 +1645,9 @@ class GenerationLoop(
 
         val preStreamMessages = messages
         var messages: List<UIMessage> = preStreamMessages
+        // Never forward private assistant headers or body overrides to an anonymous gateway.
+        val publicGateway = provider is me.rerere.ai.provider.ProviderSetting.OpenAI &&
+            me.rerere.ai.provider.providers.openai.KeylessGateway.from(provider) != null
         val params = TextGenerationParams(
             model = model,
             temperature = assistant.temperature,
@@ -1661,11 +1664,11 @@ class GenerationLoop(
             reasoningLevel = conversationId?.let { ConversationReasoningOverrides.get(it) }
                 ?: model.reasoningLevel
                 ?: assistant.reasoningLevel,
-            customHeaders = buildList {
+            customHeaders = if (publicGateway) emptyList() else buildList {
                 addAll(assistant.customHeaders)
                 addAll(model.customHeaders)
             },
-            customBody = buildList {
+            customBody = if (publicGateway) emptyList() else buildList {
                 addAll(assistant.customBodies)
                 addAll(model.customBodies)
             },

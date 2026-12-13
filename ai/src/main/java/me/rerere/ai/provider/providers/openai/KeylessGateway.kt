@@ -1,0 +1,57 @@
+package me.rerere.ai.provider.providers.openai
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.ProviderSetting
+import okhttp3.Request
+
+/** Public chat endpoints, not aliases for the providers' websites or their paid tiers. */
+enum class KeylessGateway(val title: String, val endpoint: String) {
+    KILO("Kilo Gateway", "https://ai-gateway.kilo.ai/api/v1"),
+    HORDE("AI Horde", "https://oai.aihorde.net/v1");
+
+    fun provider() = ProviderSetting.OpenAI(name = title, baseUrl = endpoint, includeHistoryReasoning = false)
+
+    // Kilo documents this server-routed alias separately from its rotating model catalog.
+    fun starter(): Model? = when (this) {
+        KILO -> Model(modelId = "kilo-auto/free", displayName = "Kilo Auto Free")
+        HORDE -> null // Only online chat workers advertised by /models.
+    }
+
+    internal fun catalog(data: JsonArray): List<Model> {
+        val models = data.mapNotNull { row ->
+            val obj = row as? JsonObject ?: return@mapNotNull null
+            val id = (obj["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            if (this == KILO && id != "kilo-auto/free" && id != "openrouter/free" &&
+                !id.endsWith(":free") && !id.endsWith("-free")) return@mapNotNull null
+            val architecture = obj["architecture"] as? JsonObject
+            val outputs = architecture?.get("output_modalities") as? JsonArray
+            if (outputs != null && JsonPrimitive("text") !in outputs) return@mapNotNull null
+            val model = openRouterModelFromJson(obj) ?: return@mapNotNull null
+            if (model.type != ModelType.CHAT) return@mapNotNull null
+            if (this == KILO && listOfNotNull(model.pricePromptPerToken, model.priceCompletionPerToken).any { it != 0.0 }) {
+                return@mapNotNull null
+            }
+            model
+        }
+        return (models + listOfNotNull(starter())).distinctBy { it.modelId }
+    }
+
+    companion object {
+        fun from(p: ProviderSetting.OpenAI): KeylessGateway? {
+            if (p.apiKey.isNotBlank() || p.customHeaders.isNotEmpty() || p.useResponseApi ||
+                p.chatCompletionsPath != "/chat/completions") return null
+            return entries.firstOrNull { it.endpoint == p.baseUrl.trimEnd('/') }
+        }
+    }
+}
+
+// Both gateways support omitted Authorization (Horde maps it to its anonymous identity).
+// Keep explicit custom headers intact for other OpenAI-compatible providers.
+internal fun Request.Builder.optionalBearer(key: String) = apply {
+    if (key.isNotBlank()) addHeader("Authorization", "Bearer $key")
+}

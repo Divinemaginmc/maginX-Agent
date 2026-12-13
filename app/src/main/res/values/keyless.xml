@@ -1,0 +1,21 @@
+<resources>
+    <string name="keyless_title">Keyless models</string>
+    <string name="keyless_summary">Free cloud chat · No API key</string>
+    <string name="keyless_choose">Choose</string>
+    <string name="keyless_no_key">No API key needed for anonymous chat. Leave this field empty.</string>
+    <string name="keyless_wrong_kilo">Use https://ai-gateway.kilo.ai/api/v1 or choose Kilo in Keyless models.</string>
+    <string name="keyless_pollinations">Pollinations requires a key for generation. For Kilo, use Providers → Keyless models.</string>
+    <string name="keyless_kilo">Kilo Auto Free routes each session to an available free model. Usage limits apply.</string>
+    <string name="keyless_horde">Choose a model with an online community worker. Anonymous requests may queue or be unavailable.</string>
+    <string name="keyless_privacy">This sets the current assistant’s default. When you chat, the provider may receive history and tool results and may log them. Avoid sensitive data.</string>
+    <string name="keyless_browse">Browse free models</string>
+    <string name="keyless_test_note">Testing sends only “Reply with OK.”</string>
+    <string name="keyless_use">Use for this assistant</string>
+    <string name="keyless_saved">Selected %1$s. Chats with their own model keep it.</string>
+    <string name="keyless_ok">Connected · Received a text reply</string>
+    <string name="keyless_limit">Free request limit reached. Wait before retrying or choose another provider.</string>
+    <string name="keyless_denied">Anonymous access was declined. Try another free model or provider.</string>
+    <string name="keyless_timeout">No response within a minute. Try another model.</string>
+    <string name="keyless_empty">No free chat models are listed right now. Try again later.</string>
+    <string name="keyless_error">No usable response. Check your connection or try another model.</string>
+</resources>

@@ -14,6 +14,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,6 +101,17 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     var searchQuery by remember { mutableStateOf("") }
     val lazyListState = rememberLazyListState()
     var providerToDelete by remember { mutableStateOf<ProviderSetting?>(null) }
+    var showKeyless by remember { mutableStateOf(false) }
+    val notice = LocalToaster.current
+    val context = LocalContext.current
+    if (showKeyless) {
+        KeylessDialog(onDismiss = { showKeyless = false }) { gateway, model ->
+            vm.updateSettings { it.useKeyless(gateway, model) }
+            showKeyless = false
+            searchQuery = ""
+            notice.show(context.getString(R.string.keyless_saved, model.displayName), type = ToastType.Success)
+        }
+    }
     // 预配置服务商按 国模/国际/本地 分组展示（见 ProviderCategories），用户自建的归「其他」。
     // 「已启用」单独置顶成一组，不与品类混排；组内顺序沿用服务商列表里的既有顺序。
     val sections = remember(settings.providers, searchQuery) {
@@ -145,7 +158,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                             )
                         )
                     }
-                    AddButton {
+                    AddButton(onKeyless = { showKeyless = true }) {
                         vm.updateSettings(
                             settings.copy(
                                 providers = listOf(it) + settings.providers
@@ -165,6 +178,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
+            if (searchQuery.isBlank()) KeylessEntry { showKeyless = true }
             // Search bar
             OutlinedTextField(
                 value = searchQuery,
@@ -494,7 +508,7 @@ private fun handleImageQRCode(
 
 
 @Composable
-private fun AddButton(onAdd: (ProviderSetting) -> Unit) {
+private fun AddButton(onKeyless: () -> Unit, onAdd: (ProviderSetting) -> Unit) {
     val dialogState = useEditState<ProviderSetting> {
         onAdd(it.copyProvider(name = it.name.trim()))
     }
@@ -513,11 +527,16 @@ private fun AddButton(onAdd: (ProviderSetting) -> Unit) {
                 dialogState.dismiss()
             },
             title = {
-                Text(stringResource(R.string.setting_provider_page_add_provider))
+                Column {
+                    Text(stringResource(R.string.setting_provider_page_add_provider))
+                    TextButton(onClick = { dialogState.dismiss(); onKeyless() }) {
+                        Text(stringResource(R.string.keyless_title))
+                    }
+                }
             },
             text = {
                 dialogState.currentState?.let {
-                    ProviderConfigure(it) { newState ->
+                    ProviderConfigure(it, Modifier.verticalScroll(rememberScrollState())) { newState ->
                         dialogState.currentState = newState
                     }
                 }

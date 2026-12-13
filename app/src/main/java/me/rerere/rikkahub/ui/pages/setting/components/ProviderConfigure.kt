@@ -325,6 +325,17 @@ private fun ProviderConfigureOpenAI(
         modifier = Modifier.fillMaxWidth(),
     )
 
+    val keyless = me.rerere.ai.provider.providers.openai.KeylessGateway.from(provider)
+    val configuredUrl = provider.baseUrl.trimEnd('/')
+    val hint = when {
+        keyless != null -> R.string.keyless_no_key
+        configuredUrl == "https://kilo.ai/v1" || configuredUrl == "https://kilo.ai" -> R.string.keyless_wrong_kilo
+        configuredUrl == "https://gen.pollinations.ai/v1" && provider.apiKey.isBlank() -> R.string.keyless_pollinations
+        else -> null
+    }
+    if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+        color = if (keyless != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+
     var keyVisible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = provider.apiKey,
