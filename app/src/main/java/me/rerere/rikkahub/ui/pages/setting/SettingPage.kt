@@ -160,6 +160,10 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             contentPadding = innerPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item("magin-id") {
+                me.rerere.rikkahub.maginid.MaginAccountEntry()
+            }
+
             item("signature-shortcuts") {
                 SignatureShortcuts(
                     assistantId = settings.getCurrentAssistant().id.toString(),
