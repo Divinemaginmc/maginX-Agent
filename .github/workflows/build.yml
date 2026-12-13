@@ -67,6 +67,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Validate Velocity test identity before compilation
+        if: env.TEST_APK == 'true' && github.event_name != 'pull_request'
+        env:
+          PERF_KEYSTORE_BASE64: ${{ secrets.PERF_KEYSTORE_BASE64 }}
+          PERF_PASSWORD: ${{ secrets.PERF_PASSWORD }}
+          PERF_CERT_SHA256: ${{ vars.PERF_CERT_SHA256 }}
+        run: bash .github/scripts/velocity-signing.sh check
+
       # setup-android v3 defaults to `sdkmanager tools`, a package that no longer
       # exists in the SDK repository (exit 1). Pin the list explicitly.
       - name: Set up Android SDK
@@ -173,21 +181,7 @@ jobs:
           PERF_KEYSTORE_BASE64: ${{ secrets.PERF_KEYSTORE_BASE64 }}
           PERF_PASSWORD: ${{ secrets.PERF_PASSWORD }}
           PERF_CERT_SHA256: ${{ vars.PERF_CERT_SHA256 }}
-        run: |
-          if [[ -z "$PERF_KEYSTORE_BASE64$PERF_PASSWORD$PERF_CERT_SHA256" ]]; then
-            echo '::warning::No Velocity key configured. Only an unsigned APK for local signing will be uploaded.'
-            echo 'Unsigned only. See docs/VELOCITY.md for persistent test signing.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          umask 077
-          export PERF_STORE=$(mktemp "$RUNNER_TEMP/velocity.XXXXXX")
-          trap 'rm -f "$PERF_STORE"' EXIT
-          printf %s "$PERF_KEYSTORE_BASE64" | base64 --decode > "$PERF_STORE"
-          unset PERF_KEYSTORE_BASE64
-          bash scripts/sign-perf.sh "$PERF_INPUT"
-          echo 'verified=true' >> "$GITHUB_OUTPUT"
-          echo 'Verified ARM64 perf APK and pinned certificate:' >> "$GITHUB_STEP_SUMMARY"
-          cat release-artifacts/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/velocity-signing.sh sign
 
       - name: Upload verified ARM64 perf APK
         if: steps.signing.outputs.verified == 'true'
