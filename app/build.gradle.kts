@@ -102,6 +102,20 @@ android {
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
             buildConfigField("String", "UPDATE_API_URL", "\"\"")
         }
+        // Separate sandbox and signer: never inherit the production key, or overwrite
+        // the temporary-key debug install. The CI signing step runs after Gradle.
+        create("perf") {
+            initWith(getByName("release"))
+            signingConfig = null
+            applicationIdSuffix = ".perf"
+            versionNameSuffix = "-perf"
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isJniDebuggable = false
+            // AGP 9.3 unified optimization: R8, optimized resource shrinking,
+            // proguard-android-optimize.txt and src/{main,perf}/keepRules.
+            optimization { enable = true }
+        }
         // Shipping variant for RikkaHub Agent · Pure. Turns on the same
         // release-grade R8 + (AGP 9) optimized resource shrinking as `release`
         // — the keep rules live in src/main/keepRules/rikkahub.keep — while
@@ -184,7 +198,8 @@ android {
 // the unit tests against that same variant — which also means the debug variant
 // (and its own copy of the llama.cpp native libs) is never built in CI.
 androidComponents {
-    beforeVariants(selector().withBuildType("pure")) { variantBuilder ->
+    beforeVariants { variantBuilder ->
+        if (variantBuilder.buildType !in setOf("pure", "perf")) return@beforeVariants
         (variantBuilder as? HasHostTestsBuilder)
             ?.hostTests
             ?.get(HostTestBuilder.UNIT_TEST_TYPE)
@@ -214,6 +229,7 @@ kotlin {
 }
 
 dependencies {
+    add("perfImplementation", "androidx.profileinstaller:profileinstaller:${libs.versions.profileinstaller.get()}")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.process)

@@ -269,14 +269,12 @@ fun ChatDrawerContent(
 
     // 整块抽屉做成磨砂：面板半透明，背后的聊天页被均匀虚化；上下的通透玻璃卡片与它拉开层次。
     val drawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
-    val drawerBlurStyle = HazeBlurStyle.Material3 {
-        blurRadius(24.dp)
-    }
+    val useDrawerBlur = settings.displaySetting.enableBlurEffect && Build.VERSION.SDK_INT >= 31
     // 聊天页显示照片壁纸时（API 31+），抽屉里的卡片改成磨砂：模糊背后的页面再叠一层半透明色，
     // 不再是不透明白块。没有壁纸或系统不支持模糊时保持原样。
     val drawerAssistant = settings.getCurrentAssistant()
     // 叠色比全局磨砂更淡（见 DrawerFrost.kt），卡片与面板融为一体，靠细描边区分。
-    val drawerFrost = drawerFrostedPlateSpec(
+    val drawerFrost = if (!useDrawerBlur) null else drawerFrostedPlateSpec(
         photoShown = chatPhotoShown(
             effectiveBackground(
                 darkTheme = LocalDarkMode.current,
@@ -460,12 +458,12 @@ fun ChatDrawerContent(
         modifier = Modifier
             .width(300.dp)
             .clip(drawerShape)
-            .hazeBlur(
+            .then(if (useDrawerBlur) Modifier.hazeBlur(
                 input = HazeInput.Sources(hazeState),
-                style = drawerBlurStyle,
-            ),
+                style = HazeBlurStyle.Material3 { blurRadius(12.dp) },
+            ) else Modifier),
         drawerShape = drawerShape,
-        drawerContainerColor = Color.Transparent,
+        drawerContainerColor = if (useDrawerBlur) Color.Transparent else MaterialTheme.colorScheme.surface,
         drawerContentColor = MaterialTheme.colorScheme.onSurface,
         drawerTonalElevation = 0.dp,
     ) {

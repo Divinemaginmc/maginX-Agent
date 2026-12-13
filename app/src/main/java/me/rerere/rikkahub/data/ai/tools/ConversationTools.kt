@@ -47,7 +47,7 @@ fun createConversationTools(
         },
         execute = {
             val limit = (it.jsonObject["limit"]?.jsonPrimitive?.intOrNull ?: 10).coerceIn(1, 30)
-            val recent = conversationRepo.getRecentConversations(
+            val recent = conversationRepo.recentSummaries(
                 assistantId = assistantId,
                 limit = limit,
             )

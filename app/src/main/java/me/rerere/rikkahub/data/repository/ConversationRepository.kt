@@ -49,6 +49,10 @@ class ConversationRepository(
     suspend fun hasFileReference(fileUrl: String): Boolean =
         messageNodeDAO.hasFileReference(JsonInstant.encodeToString(fileUrl))
 
+    // Prompt and list tools need no message bodies, attachment JSON or favorite joins.
+    suspend fun recentSummaries(assistantId: Uuid, limit: Int): List<Conversation> =
+        conversationDAO.recentSummaries(assistantId.toString(), limit).map(::conversationSummaryToConversation)
+
     suspend fun getRecentConversations(assistantId: Uuid, limit: Int = 10): List<Conversation> {
         return conversationDAO.getRecentConversationsOfAssistant(
             assistantId = assistantId.toString(),
@@ -74,6 +78,8 @@ class ConversationRepository(
         config = PagingConfig(
             pageSize = PAGE_SIZE,
             initialLoadSize = INITIAL_LOAD_SIZE,
+            prefetchDistance = 8,
+            maxSize = PAGE_SIZE * 8,
             enablePlaceholders = false
         ),
         pagingSourceFactory = { conversationDAO.getConversationsOfAssistantPaging(assistantId.toString()) }
@@ -87,6 +93,8 @@ class ConversationRepository(
         config = PagingConfig(
             pageSize = PAGE_SIZE,
             initialLoadSize = INITIAL_LOAD_SIZE,
+            prefetchDistance = 8,
+            maxSize = PAGE_SIZE * 8,
             enablePlaceholders = false
         ),
         pagingSourceFactory = { conversationDAO.getUnfiledConversationsOfAssistantPaging(assistantId.toString()) }
@@ -104,6 +112,8 @@ class ConversationRepository(
         config = PagingConfig(
             pageSize = PAGE_SIZE,
             initialLoadSize = INITIAL_LOAD_SIZE,
+            prefetchDistance = 8,
+            maxSize = PAGE_SIZE * 8,
             enablePlaceholders = false
         ),
         pagingSourceFactory = { conversationDAO.getConversationsOfFolderPaging(folderId.toString()) }

@@ -20,15 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
-import coil3.ImageLoader
-import coil3.annotation.ExperimentalCoilApi
-import coil3.compose.setSingletonImageLoaderFactory
-import coil3.gif.AnimatedImageDecoder
-import coil3.gif.GifDecoder
-import coil3.network.cachecontrol.CacheControlCacheStrategy
-import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import coil3.request.crossfade
-import coil3.svg.SvgDecoder
 import com.dokar.sonner.Toaster
 import com.dokar.sonner.rememberToasterState
 import me.rerere.rikkahub.RouteActivity
@@ -41,9 +32,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
-import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
-import org.koin.compose.koinInject
 
 /**
  * Half-screen quick-chat panel opened by the floating ball.
@@ -132,7 +121,6 @@ class QuickChatActivity : ComponentActivity() {
             RikkahubTheme {
                 val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
                 val toaster = rememberToasterState()
-                ConfigureImageLoader()
                 // The panel answers through the same components the main window uses, and those
                 // reach for the app-level CompositionLocals that only RouteActivity used to
                 // provide. Without them here AssistantAvatar -> UIAvatar -> useCropLauncher dies on
@@ -247,37 +235,5 @@ class QuickChatActivity : ComponentActivity() {
         }
         startActivity(intent)
         finish()
-    }
-}
-
-/**
- * Installs the same singleton Coil loader the main activity does. The panel needs it because
- * [me.rerere.rikkahub.ui.components.ui.AssistantAvatar] falls back to the assistant's model brand
- * icon for a default avatar, and those live in `assets/icons` as SVG — with no [SvgDecoder] the
- * header avatar comes up as a blank circle instead. `setSingletonImageLoaderFactory` is a no-op
- * once a singleton exists, so whichever activity gets there first installs an identical loader.
- */
-@OptIn(ExperimentalCoilApi::class)
-@Composable
-private fun ConfigureImageLoader() {
-    val okHttpClient = koinInject<OkHttpClient>()
-    setSingletonImageLoaderFactory { context ->
-        ImageLoader.Builder(context)
-            .crossfade(true)
-            .components {
-                add(
-                    OkHttpNetworkFetcherFactory(
-                        callFactory = { okHttpClient },
-                        cacheStrategy = { CacheControlCacheStrategy() },
-                    )
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    add(AnimatedImageDecoder.Factory())
-                } else {
-                    add(GifDecoder.Factory())
-                }
-                add(SvgDecoder.Factory(scaleToDensity = true))
-            }
-            .build()
     }
 }

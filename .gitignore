@@ -41,3 +41,12 @@ app/google-services.json
 
 # bun.lock is generated from the tracked pnpm-lock.yaml on clean checkouts
 /web-ui/bun.lock
+
+# Private Android signing material (including local Velocity test identities)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.apk
+*.idsig
+*.perfetto-trace

@@ -5,7 +5,7 @@ on:
     branches:
       - master
       - 'feat/**'
-      # Branch builds for phone testing use the debug key, never a release key.
+      # Velocity builds are isolated from release and debug installations.
       - 'arena/**'
       # Maintenance branches (CI tweaks, dependency bumps, docs) build too — they
       # are still code that will be merged, so they deserve the same gate.
@@ -32,7 +32,7 @@ on:
     inputs:
       test_apk:
         type: boolean
-        description: Build an installable debug APK for testing instead of unsigned Pure
+        description: Build optimized ARM64 perf instead of Pure
         default: false
 
 permissions:
@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   assemble:
-    name: ${{ (inputs.test_apk || startsWith(github.ref, 'refs/heads/arena/')) && 'assembleDebug + unit tests' || 'assemblePure + unit tests' }}
+    name: ${{ (inputs.test_apk || startsWith(github.ref, 'refs/heads/arena/')) && 'Velocity perf + unit tests' || 'assemblePure + unit tests' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     # NDK >= r23 reads this and, when ccache is on PATH, routes the C/C++
@@ -148,51 +148,62 @@ jobs:
             bun install
           fi
 
-      # AGP generates a temporary debug key on the runner. Upload only verified
-      # test APKs; don't share the key, sign a release or publish to Releases.
-      - name: Assemble test APKs
+      - name: Assemble optimized ARM64 perf and run unit tests
         if: env.TEST_APK == 'true'
-        run: bash .github/scripts/gradle-check.sh :app:assembleDebug
+        run: bash .github/scripts/gradle-check.sh :app:assemblePerf :app:testPerfUnitTest :ai:testDebugUnitTest -PskipLintVital
 
-      - name: Verify test APKs
+      - name: Check R8, native builds and startup placement
         if: env.TEST_APK == 'true'
         run: |
-          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -printf '%h\n' | sort -V | tail -1)
-          mkdir -p release-artifacts
-          for abi in arm64-v8a universal; do
-            apk="release-artifacts/maginx-Agent-$abi-debug.apk"
-            cp "app/build/outputs/apk/debug/app-$abi-debug.apk" "$apk"
-            "$tools/apksigner" verify --verbose --print-certs "$apk"
-            "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-            grep -F "package: name='excp.rikkahub.debug'" "$RUNNER_TEMP/badging.txt"
-            grep -Fx "application-label:'maginx-Agent'" "$RUNNER_TEMP/badging.txt"
+          apk=app/build/outputs/apk/perf/app-arm64-v8a-perf-unsigned.apk
+          python3 .github/scripts/check-perf.py "$apk"
+          for module in llama-cpp workspace; do
+            find "$module/.cxx" -name CMakeCache.txt -path '*/arm64-v8a/*' -exec grep -H 'CMAKE_BUILD_TYPE:' {} + | grep -E '=(Release|RelWithDebInfo)$'
           done
-          cd release-artifacts
-          sha256sum *.apk | tee SHA256SUMS
-          while read -r digest file; do
-            echo "::notice title=$file::Verified debug signature, excp.rikkahub.debug, maginx-Agent. SHA-256: $digest"
-          done < SHA256SUMS
-          {
-            echo 'Download **maginx-Agent-test** and extract it. Use arm64-v8a for ARM64 phones or universal for x86_64 emulators.'
-            echo
-            echo '```'
-            cat SHA256SUMS
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "PERF_INPUT=$apk" >> "$GITHUB_ENV"
 
-      - name: Upload signed test APKs
-        if: env.TEST_APK == 'true'
+      - name: Sign with pinned Velocity test identity
+        id: signing
+        if: env.TEST_APK == 'true' && github.event_name != 'pull_request'
+        env:
+          PERF_KEYSTORE_BASE64: ${{ secrets.PERF_KEYSTORE_BASE64 }}
+          PERF_PASSWORD: ${{ secrets.PERF_PASSWORD }}
+          PERF_CERT_SHA256: ${{ vars.PERF_CERT_SHA256 }}
+        run: |
+          if [[ -z "$PERF_KEYSTORE_BASE64$PERF_PASSWORD$PERF_CERT_SHA256" ]]; then
+            echo '::warning::No Velocity key configured. Only an unsigned APK for local signing will be uploaded.'
+            echo 'Unsigned only. See docs/VELOCITY.md for persistent test signing.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          export PERF_STORE=$(mktemp "$RUNNER_TEMP/velocity.XXXXXX")
+          trap 'rm -f "$PERF_STORE"' EXIT
+          printf %s "$PERF_KEYSTORE_BASE64" | base64 --decode > "$PERF_STORE"
+          unset PERF_KEYSTORE_BASE64
+          bash scripts/sign-perf.sh "$PERF_INPUT"
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+          echo 'Verified ARM64 perf APK and pinned certificate:' >> "$GITHUB_STEP_SUMMARY"
+          cat release-artifacts/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified ARM64 perf APK
+        if: steps.signing.outputs.verified == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: maginx-Agent-test
+          name: maginx-Agent-Velocity-arm64
           path: release-artifacts/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
 
-      - name: Run debug unit tests
-        if: env.TEST_APK == 'true'
-        run: bash .github/scripts/gradle-check.sh :app:testDebugUnitTest :ai:testDebugUnitTest
+      - name: Upload unsigned perf for local signing only
+        if: env.TEST_APK == 'true' && steps.signing.outputs.verified != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Velocity-UNSIGNED-arm64
+          path: app/build/outputs/apk/perf/app-arm64-v8a-perf-unsigned.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
 
       # Regular builds use one Gradle invocation and compile only
       # the shipping variant ("pure": R8 + optimized resource shrinking, keep rules
