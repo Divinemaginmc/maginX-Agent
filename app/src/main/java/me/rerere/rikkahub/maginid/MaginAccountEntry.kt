@@ -1,5 +1,9 @@
 package me.rerere.rikkahub.maginid
 
+import androidx.activity.compose.LocalActivity
+import android.view.WindowManager
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.components.nav.BackButton
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
@@ -44,13 +48,20 @@ private fun problem(code: String): Int = when (code) {
 }
 
 @Composable
-fun MaginAccountEntry() {
+internal fun AccountPage() {
+    val window = LocalActivity.current?.window
+    DisposableEffect(window) {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        val alreadySecure = ((window?.attributes?.flags ?: 0) and flag) != 0
+        window?.addFlags(flag)
+        onDispose { if (!alreadySecure) window?.clearFlags(flag) }
+    }
+    val nav = LocalNavController.current
     val context = LocalContext.current
     val client = remember(context.applicationContext) { MaginIdClient(context.applicationContext) }
     var profile by remember { mutableStateOf<MaginProfile?>(null) }
     var checking by remember { mutableStateOf(true) }
     var offline by remember { mutableStateOf(false) }
-    var dialogVisible by remember { mutableStateOf(false) }
     var check by remember { mutableIntStateOf(0) }
     LaunchedEffect(client, check) {
         checking = true
@@ -65,39 +76,22 @@ fun MaginAccountEntry() {
             checking = false
         }
     }
-    val caption = when {
-        checking -> stringResource(R.string.mid_checking)
-        offline -> stringResource(R.string.mid_offline)
-        profile != null -> profile?.email.orEmpty()
-        else -> stringResource(R.string.mid_caption)
-    }
-    Surface(onClick = { dialogVisible = true }, enabled = !checking, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(30.dp))
-                }
+    Scaffold(topBar = {
+        CenterAlignedTopAppBar(title = { Text(stringResource(R.string.mx_account)) }, navigationIcon = { BackButton() })
+    }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            if (checking) LinearProgressIndicator(Modifier.fillMaxWidth()) else {
+                MaginAccountForm(client, profile, offline,
+                    onProfile = { profile = it; offline = false }, onRefresh = { check++ },
+                    onClose = { nav.popBackStack() })
             }
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.mid_title), fontWeight = FontWeight.SemiBold)
-                Text(caption, style = MaterialTheme.typography.bodySmall, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("›", style = MaterialTheme.typography.titleLarge)
         }
-    }
-    if (dialogVisible) {
-        MaginAccountDialog(client, profile, offline,
-            onProfile = { profile = it; offline = false },
-            onRefresh = { dialogVisible = false; check++ },
-            onClose = { dialogVisible = false })
     }
 }
 
 @Composable
-private fun MaginAccountDialog(
-    client: MaginIdClient,
+private fun MaginAccountForm(
+    client: MaginIdClient,    client: MaginIdClient,
     profile: MaginProfile?,
     offline: Boolean,
     onProfile: (MaginProfile?) -> Unit,
@@ -194,10 +188,8 @@ private fun MaginAccountDialog(
         }
     }
 
-    Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(
-        securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false
-    )) {
-        Box(Modifier.fillMaxWidth().systemBarsPadding().imePadding().padding(16.dp), contentAlignment = Alignment.Center) {
+    androidx.activity.compose.BackHandler(enabled = busy) {}
+    Box(Modifier.fillMaxWidth().imePadding().padding(14.dp), contentAlignment = Alignment.TopCenter) {
             Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.widthIn(max = 430.dp).fillMaxWidth()) {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
@@ -214,9 +206,9 @@ private fun MaginAccountDialog(
                             Text(stringResource(R.string.mid_offline))
                             Button(onClick = onRefresh, enabled = !busy) { Text(stringResource(R.string.mid_retry)) }
                         } else if (profile != null) {
-                            if (profile.name.isNotBlank()) Text(profile.name, fontWeight = FontWeight.SemiBold)
+                            AccountPersonalization(profile)
                             Text(profile.email)
-                            Text(stringResource(R.string.mid_local), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
                         }
                         if (message != 0) Text(stringResource(message))
                         OutlinedButton(onClick = {
@@ -268,7 +260,7 @@ private fun MaginAccountDialog(
                             }))
                         }
                         if (mode == null) {
-                            OutlinedButton(onClick = {
+                            if (me.rerere.rikkahub.BuildConfig.MAGIN_GOOGLE_WEB_CLIENT_ID.isNotBlank()) OutlinedButton(onClick = {
                                 clearSecrets()
                                 submit { onProfile(client.google(context)) }
                             }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -280,7 +272,7 @@ private fun MaginAccountDialog(
                             TextButton(onClick = { select(Proof.RESET) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.mid_forgot))
                             }
-                            Text(stringResource(R.string.mid_optional), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
                         } else {
                             if (sent) TextButton(onClick = { mode?.let { send(it) } }, enabled = !busy) { Text(stringResource(R.string.mid_resend)) }
                             TextButton(onClick = { select(null) }, enabled = !busy) { Text(stringResource(R.string.mid_back)) }
@@ -289,7 +281,6 @@ private fun MaginAccountDialog(
                 }
             }
         }
-    }
 }
 
 @Composable

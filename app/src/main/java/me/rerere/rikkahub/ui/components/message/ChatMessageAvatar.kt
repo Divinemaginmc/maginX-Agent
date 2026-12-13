@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -32,20 +33,21 @@ fun ChatMessageUserAvatar(
 ) {
     val settings = LocalSettings.current
     if (message.role == MessageRole.USER && !message.parts.isEmptyUIMessage() && settings.displaySetting.showUserAvatar) {
+        val profile = me.rerere.rikkahub.maginid.AccountAppearanceStore.current.collectAsState().value
         Row(
             modifier = modifier,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = nickname.ifEmpty { stringResource(R.string.user_default_name) },
+                text = profile?.name ?: nickname.ifEmpty { stringResource(R.string.user_default_name) },
                 style = MaterialTheme.typography.labelLargeEmphasized,
                 maxLines = 1,
             )
             UIAvatar(
-                name = nickname,
+                name = profile?.name ?: nickname,
                 modifier = Modifier.size(28.dp),
-                value = avatar,
+                value = profile?.avatar ?: avatar,
                 fallbackImage = R.drawable.maginx_horizon,
                 loading = false,
             )

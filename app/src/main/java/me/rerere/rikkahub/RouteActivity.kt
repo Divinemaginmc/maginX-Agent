@@ -251,6 +251,15 @@ class RouteActivity : ComponentActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
     @Composable
     fun AppRoutes() {
+        LaunchedEffect(Unit) {
+            try {
+                me.rerere.rikkahub.maginid.MaginIdClient(applicationContext).current()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // An offline launch cannot verify identity. Never infer it from a nickname.
+            }
+        }
         val toastState = rememberToasterState()
         val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
         val tts = rememberCustomTtsState()
@@ -362,12 +371,14 @@ class RouteActivity : ComponentActivity() {
                                 HistoryPage()
                             }
 
+                            entry<Screen.Library> { me.rerere.rikkahub.ui.pages.setting.LibraryPage() }
+                            entry<Screen.Account> { me.rerere.rikkahub.maginid.AccountPage() }
                             entry<Screen.Favorite> {
                                 FavoritePage()
                             }
 
                             entry<Screen.Assistant> {
-                                AssistantPage()
+                                me.rerere.rikkahub.ui.pages.setting.MaginPage()
                             }
 
                             entry<Screen.AssistantDetail> { key ->
@@ -585,7 +596,7 @@ class RouteActivity : ComponentActivity() {
                             }
 
                             entry<Screen.Extensions> {
-                                ExtensionsPage()
+                                me.rerere.rikkahub.ui.pages.setting.ExplorePage()
                             }
 
                             entry<Screen.QuickMessages> {
@@ -696,6 +707,12 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object History : Screen
+
+    @Serializable
+    data object Library : Screen
+
+    @Serializable
+    data object Account : Screen
 
     @Serializable
     data object Favorite : Screen

@@ -1,11 +1,19 @@
 package me.rerere.rikkahub.ui.pages.chat
+import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.rikkahub.data.datastore.Settings
 
-import android.os.Build
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import me.rerere.hugeicons.stroke.Package
+import me.rerere.hugeicons.stroke.Bookshelf01
+import me.rerere.hugeicons.stroke.MessageAdd01
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,13 +23,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,7 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,76 +57,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.Image02
-import me.rerere.hugeicons.stroke.InLove
-import me.rerere.hugeicons.stroke.LanguageCircle
-import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Search01
-import me.rerere.hugeicons.stroke.Video01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Sparkles
-import me.rerere.hugeicons.stroke.TransactionHistory
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.AppDropdownMenu
 import me.rerere.rikkahub.ui.components.ui.AppMenuEntry
 import me.rerere.rikkahub.Screen
-import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.getCurrentAssistant
-import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.Folder
 import me.rerere.rikkahub.data.repository.ConversationRepository
-import me.rerere.rikkahub.ui.components.ai.AssistantPicker
-import me.rerere.rikkahub.ui.components.ui.BackupReminderCard
-import me.rerere.rikkahub.ui.components.ui.Tooltip
-import me.rerere.rikkahub.ui.components.ui.AssistantAvatar
-import me.rerere.rikkahub.ui.components.ui.UIAvatar
-import me.rerere.rikkahub.ui.components.ui.UpdateCard
-import me.rerere.rikkahub.ui.components.ui.frostedPlate
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
 import me.rerere.rikkahub.ui.context.LocalToaster
-import me.rerere.rikkahub.ui.context.Navigator
 import com.dokar.sonner.ToastType
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.material3.Material3
-import me.rerere.rikkahub.ui.hooks.EditStateContent
-import me.rerere.rikkahub.ui.hooks.readBooleanPreference
-import me.rerere.rikkahub.ui.hooks.rememberIsPlayStoreVersion
-import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.toDp
 import org.koin.androidx.compose.koinViewModel
@@ -141,7 +108,6 @@ fun ChatDrawerContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val toaster = LocalToaster.current
-    val isPlayStore = rememberIsPlayStoreVersion()
     val repo = koinInject<ConversationRepository>()
 
     val activity = context as ComponentActivity
@@ -178,22 +144,6 @@ fun ChatDrawerContent(
     val conversationJobs by vm.conversationJobs.collectAsStateWithLifecycle(
         initialValue = emptyMap(),
     )
-
-    // 昵称编辑状态
-    val nicknameEditState = useEditState<String> { newNickname ->
-        vm.updateSettings(
-            settings.copy(
-                displaySetting = settings.displaySetting.copy(
-                    userNickname = newNickname
-                )
-            )
-        )
-    }
-
-    // 移动对话状态
-    var showMoveToAssistantSheet by remember { mutableStateOf(false) }
-    var conversationToMove by remember { mutableStateOf<Conversation?>(null) }
-    val bottomSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     // 文件夹相关状态
     var showMoveToFolderSheet by remember { mutableStateOf(false) }
@@ -242,253 +192,55 @@ fun ChatDrawerContent(
     // 与顶部标题点击共享，见 ChatDrawerVM.conversationToRename
     val conversationToRename by drawerVm.conversationToRename.collectAsStateWithLifecycle()
 
-    // Menu popup 状态
-    var showMenuPopup by remember { mutableStateOf(false) }
-
-    val updateCheckDisabledUntil = settings.displaySetting.updateCheckDisabledUntilEpochMillis
-    var updateChecksEnabled by remember(updateCheckDisabledUntil) {
-        mutableStateOf(updateCheckDisabledUntil <= System.currentTimeMillis())
-    }
-    LaunchedEffect(updateCheckDisabledUntil) {
-        while (true) {
-            val remaining = updateCheckDisabledUntil - System.currentTimeMillis()
-            if (remaining <= 0) {
-                updateChecksEnabled = true
-                break
-            }
-            updateChecksEnabled = false
-            delay(minOf(remaining, 60 * 60 * 1_000L))
-        }
-    }
-
-    var bottomBarHeightPx by remember { mutableStateOf(0) }
-    val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
-    // 上方功能区固定悬浮在顶部，对话列表从其下方滚过；用实测高度给列表留出顶部空间。
-    var topAreaHeightPx by remember { mutableStateOf(0) }
-    val topAreaHeight = with(LocalDensity.current) { topAreaHeightPx.toDp() }
-
-    // 整块抽屉做成磨砂：面板半透明，背后的聊天页被均匀虚化；上下的通透玻璃卡片与它拉开层次。
-    val drawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
-    val useDrawerBlur = settings.displaySetting.enableBlurEffect && Build.VERSION.SDK_INT >= 31
-    // 聊天页显示照片壁纸时（API 31+），抽屉里的卡片改成磨砂：模糊背后的页面再叠一层半透明色，
-    // 不再是不透明白块。没有壁纸或系统不支持模糊时保持原样。
-    val drawerAssistant = settings.getCurrentAssistant()
-    // 叠色比全局磨砂更淡（见 DrawerFrost.kt），卡片与面板融为一体，靠细描边区分。
-    val drawerFrost = if (!useDrawerBlur) null else drawerFrostedPlateSpec(
-        photoShown = chatPhotoShown(
-            effectiveBackground(
-                darkTheme = LocalDarkMode.current,
-                background = drawerAssistant.background,
-                darkBackground = drawerAssistant.darkBackground,
-                lightBackground = drawerAssistant.lightBackground,
-                mode = drawerAssistant.backgroundMode,
-            ),
-            drawerAssistant.useGradientBackground,
-        ),
-        sdkInt = Build.VERSION.SDK_INT,
-        darkTheme = LocalDarkMode.current,
-    )
-    val drawerFrostBorder = if (drawerFrost != null) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = DRAWER_FROST_OUTLINE_ALPHA))
-    } else {
-        null
-    }
-    // 抽屉的功能区有两种做法，由 DisplaySetting.drawerCapsules 切换（默认开）：
-    //  - 开：没有底板。身份行、两个入口、文件夹、底部动作各自是小胶囊，直接落在磨砂抽屉上；
-    //    列表在控件所在的那一段渐隐（drawerFadeEdges），所以不需要卡片去遮挡滚过去的文字。
-    //  - 关：回到原来的上下两张浮岛卡片（阴影或磨砂），行为与之前完全一致。
-    val drawerCapsules = settings.displaySetting.drawerCapsules
-    val topBarShape = RoundedCornerShape(20.dp)
-
-    // 顶部两条提醒卡两种做法下都保留：它们是内容，不是控件底板。
-    val drawerBanners: @Composable () -> Unit = {
-        if (updateChecksEnabled && !isPlayStore) {
-            UpdateCard(vm)
-        }
-
-        BackupReminderCard(
-            settings = settings,
-            onClick = { navController.navigate(Screen.Backup) },
-            modifier = if (drawerFrost != null) {
-                Modifier.frostedPlate(hazeState, MaterialTheme.shapes.medium, drawerFrost)
-            } else {
-                Modifier
-            },
-            colors = if (drawerFrost != null) {
-                CardDefaults.cardColors(containerColor = Color.Transparent)
-            } else {
-                CardDefaults.cardColors()
-            },
-        )
-    }
-
-    // 身份区（头像在上、昵称在下）与两个常用入口并排。两条路径共用这一块，区别只在于
-    // 外面包不包一张卡片，以及入口是圆还是胶囊。
-    val drawerChrome: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = if (drawerCapsules) 0.dp else 16.dp,
-                        vertical = if (drawerCapsules) 0.dp else 8.dp,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (drawerCapsules) 8.dp else 12.dp),
-            ) {
-                // 昵称本身就是编辑入口（原先那个铅笔图标已去掉，点一下名字即可改名），
-                // 所以这里不再额外留一个点击热区，只把无障碍标签挂在昵称上。
-                Column(
-                    modifier = Modifier.widthIn(max = if (drawerCapsules) 84.dp else 96.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    UIAvatar(
-                        name = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
-                        value = settings.displaySetting.userAvatar,
-                        fallbackImage = R.drawable.maginx_horizon,
-                        onUpdate = { newAvatar ->
-                            vm.updateSettings(
-                                settings.copy(
-                                    displaySetting = settings.displaySetting.copy(
-                                        userAvatar = newAvatar
-                                    )
-                                )
-                            )
-                        },
-                        modifier = Modifier.size(if (drawerCapsules) 44.dp else 50.dp),
-                    )
-
-                    Text(
-                        text = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
-                        style = if (drawerCapsules) {
-                            MaterialTheme.typography.labelLarge
-                        } else {
-                            MaterialTheme.typography.titleSmall
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(
-                                onClickLabel = stringResource(R.string.accessibility_edit_nickname),
-                            ) {
-                                nicknameEditState.open(settings.displaySetting.userNickname)
-                            }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+    val drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+    var showFolders by remember { mutableStateOf(false) }
+    val drawerHeader: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                MaginWordmark(Modifier.weight(1f), large = true)
+                IconButton(onClick = { navController.navigate(Screen.MessageSearch) }) {
+                    Icon(HugeIcons.Search01, stringResource(R.string.chat_page_search_chats))
                 }
-
-                DrawerActions(
-                    navController = navController,
-                    capsule = drawerCapsules,
-                    modifier = Modifier.weight(1f),
-                )
             }
-
-            FolderBar(
-                protectedFolderId = protectedFolderId,
-                folders = folders,
-                selectedFolderId = selectedFolderId,
-                onSelect = { drawerVm.selectFolder(it) },
-                onCreate = {
-                    // 文件夹条上的「新建」是普通建夹，不能沿用多选里的批量移入标志。
-                    batchMove = false
-                    showCreateFolderDialog = true
-                },
-                onRename = { folderToRename = it },
-                onDelete = { folderToDelete = it },
-                modifier = Modifier.padding(horizontal = if (drawerCapsules) 0.dp else 12.dp),
-            )
-        }
-    }
-
-    // 上方功能区：固定悬浮在抽屉顶部；对话列表从其下方滚过。
-    val drawerTopArea: @Composable () -> Unit = {
-        if (drawerCapsules) {
-            Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                drawerBanners()
-                drawerChrome()
-            }
-        } else {
-            Column(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                drawerBanners()
-
-                // 上方功能区：一块 M3 填充卡片（阴影视作悬浮）。这里刻意不用 hazeGlass——两张固定
-                // 卡片下方没有可折射的内容（对话列表为它们留了上下 padding），空背板会让玻璃把
-                // 自己的边缘渲染成一圈灰边，卡片中心与边缘出现明显色差，所以直接换成纯色卡片。
-                // Over a photo (API 31+) the card is frosted instead. No shadow then: it would show
-                // through the translucent tint as a grey rim.
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (drawerFrost != null) {
-                                Modifier.frostedPlate(
-                                    hazeState, topBarShape, drawerFrost,
-                                    tint = MaterialTheme.colorScheme.surface,
-                                )
-                            } else {
-                                Modifier.shadow(4.dp, topBarShape, clip = false)
-                            }
-                        ),
-                    shape = topBarShape,
-                    color = if (drawerFrost != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = drawerFrostBorder,
-                    tonalElevation = 0.dp,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        drawerChrome()
-                    }
+            DrawerLink(HugeIcons.Folder01, R.string.mx_projects) { navController.navigate(Screen.Workspaces) }
+            DrawerLink(HugeIcons.Image02, R.string.mx_images) { navController.navigate(Screen.ImageGen) }
+            DrawerLink(HugeIcons.Bookshelf01, R.string.mx_library) { navController.navigate(Screen.Library) }
+            DrawerLink(HugeIcons.Sparkles, R.string.mx_magin) { navController.navigate(Screen.Assistant) }
+            DrawerLink(HugeIcons.Package, R.string.mx_explore) { navController.navigate(Screen.Extensions) }
+            HorizontalDivider(Modifier.padding(horizontal = 10.dp, vertical = 10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { navController.navigate(Screen.History) }) {
+                    Text(stringResource(R.string.mx_history))
                 }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showFolders = !showFolders }) {
+                    Icon(HugeIcons.FolderAdd, stringResource(R.string.chat_page_move_to_folder), Modifier.size(20.dp))
+                }
+            }
+            if (showFolders || selectedFolderId != null) {
+                FolderBar(folders, protectedFolderId, selectedFolderId, { drawerVm.selectFolder(it) },
+                    { batchMove = false; showCreateFolderDialog = true },
+                    { folderToRename = it }, { folderToDelete = it })
             }
         }
     }
 
     ModalDrawerSheet(
         modifier = Modifier
-            .width(300.dp)
-            .clip(drawerShape)
-            .then(if (useDrawerBlur) Modifier.hazeBlur(
-                input = HazeInput.Sources(hazeState),
-                style = HazeBlurStyle.Material3 { blurRadius(12.dp) },
-            ) else Modifier),
+            .width(304.dp),
         drawerShape = drawerShape,
-        drawerContainerColor = if (useDrawerBlur) Color.Transparent else MaterialTheme.colorScheme.surface,
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         drawerContentColor = MaterialTheme.colorScheme.onSurface,
         drawerTonalElevation = 0.dp,
     ) {
-        // 列表铺满整块，从上下玻璃卡片下方滚过；上方功能区固定悬浮，底部功能区浮在列表之上。
-        Box(modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             ConversationList(
                 current = current,
                 conversations = conversations,
                 conversationJobs = conversationJobs.keys,
                 listState = conversationListState,
-                contentPadding = PaddingValues(top = topAreaHeight + 12.dp, bottom = bottomBarHeight + 12.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        // 胶囊路径没有底板挡在列表前面，所以让列表自己在控件所在的那一段淡出；
-                        // 卡片路径由卡片遮挡，保持原来的硬边界。
-                        if (drawerCapsules) {
-                            Modifier.drawerFadeEdges(
-                                topFade = topAreaHeight,
-                                bottomFade = bottomBarHeight,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
+                header = drawerHeader,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 onClick = {
                     navigateToChatPage(navController, it.id)
                 },
@@ -507,11 +259,6 @@ fun ChatDrawerContent(
                 onPin = {
                     vm.updatePinnedStatus(it)
                 },
-                onMoveToAssistant = {
-                    conversationToMove = it
-                    batchMove = false
-                    showMoveToAssistantSheet = true
-                },
                 onMoveToFolder = {
                     conversationToMoveFolder = it
                     batchMove = false
@@ -523,24 +270,9 @@ fun ChatDrawerContent(
                 onEnterSelection = { enterSelection(it) },
             )
 
-            // 上方功能区：固定悬浮在抽屉顶部，对话列表从其下方滚过时被玻璃折射虚化。
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { topAreaHeightPx = it.height },
-            ) {
-                drawerTopArea()
-            }
-
-            // 底部功能区：两种做法与顶部一致——开时是助手胶囊 + 五个动作胶囊，关时回到
-            // 原来的 M3 填充卡片浮岛。边距与顶部对称，并避让系统手势导航条。
-            val bottomBarShape = RoundedCornerShape(20.dp)
-            // 多选栏 / 助手行 + 五个动作：两条路径共用同一份内容，只是外壳不同。
-            val drawerBottomContent: @Composable () -> Unit = {
-                if (selectionMode) {
+            if (selectionMode) {
                     SelectionActionBar(
-                        capsule = drawerCapsules,
+                        capsule = true,
                         count = selectedIds.size,
                         onCancel = { exitSelection() },
                         onDelete = {
@@ -559,213 +291,32 @@ fun ChatDrawerContent(
                                 showCreateFolderDialog = true
                             }
                         },
-                        onMoveToAssistant = {
-                            if (selectedIds.isNotEmpty()) {
-                                batchMove = true
-                                conversationToMove = null
-                                showMoveToAssistantSheet = true
-                            }
-                        },
                     )
-                } else {
-                    // 助手选择器
-                    AssistantPicker(
-                        settings = settings,
-                        onUpdateSettings = {
-                            val updateJob = vm.updateSettings(it)
-                            scope.launch {
-                                updateJob.join()
-                                val id = if (context.readBooleanPreference("create_new_conversation_on_start", true)) {
-                                    Uuid.random()
-                                } else {
-                                    repo.getConversationsOfAssistant(it.assistantId)
-                                        .first()
-                                        .firstOrNull()
-                                        ?.id ?: Uuid.random()
-                                }
-                                navigateToChatPage(navigator = navController, chatId = id)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                // 胶囊路径：助手行自己就是一条胶囊，直接落在磨砂面板上；卡片路径由外面的
-                                // 卡片提供底板，这里不加任何底色。
-                                if (drawerCapsules) {
-                                    Modifier
-                                        .clip(DrawerCapsuleShape)
-                                        .background(drawerCapsuleColor())
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        onClickSetting = {
-                            val currentAssistantId = settings.assistantId
-                            navController.navigate(Screen.AssistantDetail(id = currentAssistantId.toString()))
-                        }
-                    )
-
-                    Row(
-                        horizontalArrangement = if (drawerCapsules) {
-                            Arrangement.spacedBy(6.dp)
-                        } else {
-                            Arrangement.SpaceAround
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = if (drawerCapsules) 0.dp else 4.dp)
-                    ) {
-                        DrawerAction(
-                            modifier = if (drawerCapsules) Modifier.weight(1f) else Modifier,
-                            capsule = drawerCapsules,
-                            icon = { Icon(HugeIcons.LookTop, null) },
-                            label = { Text(stringResource(R.string.assistant_page_title)) },
-                            contentDescription = stringResource(R.string.assistant_page_title),
-                            onClick = { navController.navigate(Screen.Assistant) },
-                        )
-
-                        Box(modifier = if (drawerCapsules) Modifier.weight(1f) else Modifier) {
-                            DrawerAction(
-                                modifier = if (drawerCapsules) Modifier.fillMaxWidth() else Modifier,
-                                capsule = drawerCapsules,
-                                icon = { Icon(HugeIcons.Sparkles, null) },
-                                label = { Text(stringResource(R.string.menu)) },
-                                contentDescription = stringResource(R.string.menu),
-                                onClick = { showMenuPopup = true },
-                            )
-                            AppDropdownMenu(
-                                expanded = showMenuPopup,
-                                onDismissRequest = { showMenuPopup = false },
-                                items = listOf(
-                                    AppMenuEntry(
-                                        text = stringResource(R.string.chat_page_menu_ai_translator),
-                                        icon = HugeIcons.LanguageCircle,
-                                        onClick = { navController.navigate(Screen.Translator) },
-                                    ),
-                                    AppMenuEntry(
-                                        text = stringResource(R.string.chat_page_menu_image_generation),
-                                        icon = HugeIcons.Image02,
-                                        onClick = { navController.navigate(Screen.ImageGen) },
-                                    ),
-                                    AppMenuEntry(
-                                        text = stringResource(R.string.chat_page_menu_video_generation),
-                                        icon = HugeIcons.Video01,
-                                        onClick = { navController.navigate(Screen.VideoGen) },
-                                    ),
-                                ),
-                            )
-                        }
-
-                        DrawerAction(
-                            modifier = if (drawerCapsules) Modifier.weight(1f) else Modifier,
-                            capsule = drawerCapsules,
-                            icon = { Icon(HugeIcons.InLove, null) },
-                            label = { Text(stringResource(R.string.favorite_page_title)) },
-                            contentDescription = stringResource(R.string.favorite_page_title),
-                            onClick = { navController.navigate(Screen.Favorite) },
-                        )
-
-                        DrawerAction(
-                            modifier = if (drawerCapsules) Modifier.weight(1f) else Modifier,
-                            capsule = drawerCapsules,
-                            icon = { Icon(HugeIcons.ChartColumn, null) },
-                            label = { Text(stringResource(R.string.chat_drawer_statistics)) },
-                            contentDescription = stringResource(R.string.chat_drawer_statistics),
-                            onClick = { navController.navigate(Screen.Stats) },
-                        )
-
-                        DrawerAction(
-                            modifier = if (drawerCapsules) Modifier.weight(1f) else Modifier,
-                            capsule = drawerCapsules,
-                            icon = { Icon(HugeIcons.Settings03, null) },
-                            label = { Text(stringResource(R.string.settings)) },
-                            contentDescription = stringResource(R.string.settings),
-                            onClick = { navController.navigate(Screen.Setting) },
-                        )
+            } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { navigateToChatPage(navController) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1763EA), contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)) {
+                        Icon(HugeIcons.MessageAdd01, null, Modifier.size(19.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Text(stringResource(R.string.mx_chat), fontWeight = FontWeight.SemiBold)
                     }
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = if (drawerCapsules) 12.dp else 8.dp, vertical = 8.dp)
-                    .navigationBarsPadding()
-                    .onSizeChanged { bottomBarHeightPx = it.height },
-            ) {
-                if (drawerCapsules) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        drawerBottomContent()
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { navController.navigate(Screen.Setting) }) {
+                        Icon(HugeIcons.Settings03, stringResource(R.string.settings))
                     }
-                } else {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (drawerFrost != null) {
-                                    Modifier.frostedPlate(
-                                        hazeState, bottomBarShape, drawerFrost,
-                                        tint = MaterialTheme.colorScheme.surface,
-                                    )
-                                } else {
-                                    Modifier.shadow(4.dp, bottomBarShape, clip = false)
-                                }
-                            ),
-                        shape = bottomBarShape,
-                        color = if (drawerFrost != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = drawerFrostBorder,
-                        tonalElevation = 0.dp,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            drawerBottomContent()
-                        }
+                    IconButton(onClick = { navController.navigate(Screen.Account) }) {
+                        val profile by me.rerere.rikkahub.maginid.AccountAppearanceStore.current.collectAsStateWithLifecycle()
+                        me.rerere.rikkahub.ui.components.ui.UIAvatar(
+                            name = profile?.name ?: stringResource(R.string.mx_account),
+                            value = profile?.avatar ?: me.rerere.rikkahub.data.model.Avatar.Dummy,
+                            fallbackImage = R.drawable.maginx_horizon,
+                            onClick = { navController.navigate(Screen.Account) }, modifier = Modifier.size(36.dp))
                     }
                 }
             }
         }
-    }
-
-    // 昵称编辑对话框
-    nicknameEditState.EditStateContent { nickname, onUpdate ->
-        AlertDialog(
-            onDismissRequest = {
-                nicknameEditState.dismiss()
-            },
-            title = {
-                Text(stringResource(R.string.chat_page_edit_nickname))
-            },
-            text = {
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = onUpdate,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.chat_page_nickname_placeholder)) }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        nicknameEditState.confirm()
-                    }
-                ) {
-                    Text(stringResource(R.string.chat_page_save))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        nicknameEditState.dismiss()
-                    }
-                ) {
-                    Text(stringResource(R.string.chat_page_cancel))
-                }
-            }
-        )
     }
 
     // 移动到文件夹 Bottom Sheet（单条或批量）
@@ -1129,79 +680,15 @@ fun ChatDrawerContent(
         )
     }
 
-    // 移动到助手 Bottom Sheet（单条或批量）
-    if (showMoveToAssistantSheet) {
-        val currentAssistantId = if (batchMove) {
-            // 批量时来源可能跨助手，用当前打开的会话做高亮参考
-            current.assistantId
-        } else {
-            conversationToMove?.assistantId
-        }
-        ModalBottomSheet(
-            onDismissRequest = {
-                showMoveToAssistantSheet = false
-                conversationToMove = null
-                batchMove = false
-            },
-            sheetState = bottomSheetState
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.chat_page_move_to_assistant),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                if (batchMove) {
-                    Text(
-                        text = stringResource(R.string.chat_page_selected_count, selectedIds.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+}
 
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(settings.assistants, key = { it.id }) { assistant ->
-                        AssistantItem(
-                            assistant = assistant,
-                            isCurrentAssistant = assistant.id == currentAssistantId,
-                            onClick = {
-                                if (batchMove) {
-                                    val ids = selectedIds.toList()
-                                    if (ids.isNotEmpty()) {
-                                        val movedCurrent = current.id in ids
-                                        scope.launch {
-                                            drawerVm.moveConversationsToAssistant(ids, assistant.id).join()
-                                            // 当前会话被移走时切到目标助手，和单条移动一致
-                                            if (movedCurrent) drawerVm.switchAssistant(assistant.id)
-                                            bottomSheetState.hide()
-                                            showMoveToAssistantSheet = false
-                                            conversationToMove = null
-                                            exitSelection()
-                                            conversations.refresh()
-                                        }
-                                    }
-                                } else {
-                                    conversationToMove?.let { conversation ->
-                                        vm.moveConversationToAssistant(conversation, assistant.id)
-                                        scope.launch {
-                                            bottomSheetState.hide()
-                                            showMoveToAssistantSheet = false
-                                            conversationToMove = null
-                                        }
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
+@Composable
+private fun DrawerLink(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Color.Transparent) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(icon, null, Modifier.size(22.dp))
+            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1213,7 +700,6 @@ private fun SelectionActionBar(
     onDelete: () -> Unit,
     onMove: () -> Unit,
     onCreateAndMove: () -> Unit,
-    onMoveToAssistant: () -> Unit,
     capsule: Boolean = false,
 ) {
     val canAct = count > 0
@@ -1298,162 +784,6 @@ private fun SelectionActionBar(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium,
                 )
-            }
-            TextButton(
-                onClick = onMoveToAssistant,
-                enabled = canAct,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-            ) {
-                Icon(HugeIcons.LookTop, null, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(3.dp))
-                Text(
-                    text = stringResource(R.string.chat_page_move_to_assistant),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawerActions(
-    navController: Navigator,
-    modifier: Modifier = Modifier,
-    capsule: Boolean = false,
-) {
-    // 两个常用入口各占一格。卡片路径下图标在上、文字在下；胶囊路径下合成横向小胶囊
-    // （图标 + 文字），和下面那排文件夹胶囊、底部那排动作胶囊是同一种形状。
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(if (capsule) 6.dp else 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DrawerShortcut(
-            icon = HugeIcons.Search01,
-            label = stringResource(R.string.chat_page_search_chats),
-            onClick = { navController.navigate(Screen.MessageSearch) },
-            modifier = Modifier.weight(1f),
-            capsule = capsule,
-        )
-        DrawerShortcut(
-            icon = HugeIcons.TransactionHistory,
-            label = stringResource(R.string.chat_page_history),
-            onClick = { navController.navigate(Screen.History) },
-            modifier = Modifier.weight(1f),
-            capsule = capsule,
-        )
-    }
-}
-
-@Composable
-private fun DrawerShortcut(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    capsule: Boolean = false,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .then(if (capsule) Modifier.height(40.dp) else Modifier)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-            },
-        shape = if (capsule) DrawerCapsuleShape else MaterialTheme.shapes.medium,
-        color = if (capsule) drawerCapsuleColor() else Color.Transparent,
-    ) {
-        if (capsule) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawerAction(
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
-    label: @Composable () -> Unit,
-    contentDescription: String? = null,
-    onClick: () -> Unit,
-    capsule: Boolean = false,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .then(if (capsule) Modifier.height(40.dp) else Modifier)
-            .semantics(mergeDescendants = true) {
-                if (contentDescription != null) {
-                    this.contentDescription = contentDescription
-                }
-            },
-        color = if (capsule) drawerCapsuleColor() else MaterialTheme.colorScheme.surfaceContainerHighest,
-        shape = if (capsule) DrawerCapsuleShape else CircleShape,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Tooltip(
-            tooltip = {
-                label()
-            }
-        ) {
-            Box(
-                modifier = if (capsule) {
-                    Modifier
-                        .fillMaxWidth()
-                        .height(40.dp)
-                } else {
-                    Modifier
-                        .padding(9.dp)
-                        .size(20.dp)
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                icon()
             }
         }
     }
@@ -1573,91 +903,4 @@ private fun FolderChip(
 }
 
 @Composable
-private fun AssistantItem(
-    assistant: Assistant,
-    isCurrentAssistant: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (isCurrentAssistant) {
-            MaterialTheme.colorScheme.surfaceVariant
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        tonalElevation = if (isCurrentAssistant) 2.dp else 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AssistantAvatar(
-                assistant = assistant,
-                name = assistant.name,
-                onUpdate = {},
-                modifier = Modifier.size(40.dp),
-            )
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (isCurrentAssistant) {
-                    Text(
-                        text = stringResource(R.string.assistant_page_current_assistant),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 抽屉控件胶囊。
- *
- * 抽屉的功能区不再是一张盖住列表的卡片：身份、入口、文件夹、底部动作都是这种小胶囊，
- * 直接落在磨砂面板上。形状只在这里定义一次，两种路径之外的控件都从这里取。
- */
-private val DrawerCapsuleShape = RoundedCornerShape(percent = 50)
-
-/** 胶囊底色。比面板亮一档，但不加描边和阴影——它不该再读成一张卡。 */
-@Composable
 private fun drawerCapsuleColor(): Color = MaterialTheme.colorScheme.surfaceContainerHighest
-
-/**
- * 让列表在顶部/底部控件所在的那一段淡出。
- *
- * 卡片被拿掉以后，滚过去的文字会直接穿过胶囊之间的缝隙。这里用 DstIn 只擦列表自己的像素，
- * 所以不需要知道背后是纯色面板还是照片壁纸；换成一层渐变色盖上去，浅色主题下又会变成
- * 之前在聊天页顶部见过的那种白雾。
- */
-private fun Modifier.drawerFadeEdges(topFade: Dp, bottomFade: Dp): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        if (size.height <= 0f) return@drawWithContent
-        val top = topFade.toPx().coerceIn(0f, size.height)
-        val bottom = bottomFade.toPx().coerceIn(0f, size.height)
-        if (top <= 0f && bottom <= 0f) return@drawWithContent
-        val end = (size.height - bottom).coerceIn(top, size.height)
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                top / size.height to Color.White,
-                end / size.height to Color.White,
-                1f to Color.Transparent,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }

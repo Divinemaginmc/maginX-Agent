@@ -118,7 +118,7 @@ internal fun CleanTopBar(
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
                 Text(
-                    text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_chat) },
+                    text = conversation.title.ifBlank { stringResource(R.string.mx_chat) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium,

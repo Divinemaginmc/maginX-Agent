@@ -434,7 +434,7 @@ private fun ChatPageContent(
     val welcome = conversation.messageNodes.isEmpty() && conversation.chatSuggestions.isEmpty() &&
         !previewMode && loadingJob == null && errors.isEmpty() && !assistant.allowConversationSystemPrompt &&
         !assistant.useGradientBackground && !photoShown
-    val openSetup: () -> Unit = { navController.navigate(Screen.GettingStarted) }
+    val openSetup: () -> Unit = { navController.navigate(Screen.Assistant) }
 
     val completionProviders = remember(assistant.workspaceId, conversation.workspaceCwd, workspaceRepository) {
         assistant.workspaceId?.let { workspaceId ->
@@ -506,7 +506,14 @@ private fun ChatPageContent(
                 val messageQueue by vm.messageQueue.collectAsStateWithLifecycle()
                 val voiceState by vm.voiceSession.state.collectAsStateWithLifecycle()
                 ChatInput(
-                    onStartVoiceMode = onStartVoiceMode,
+                    onStartVoiceMode = {
+                        when {
+                            !setting.hasConfiguredModel() -> openSetup()
+                            setting.getSelectedASRProvider()?.supportsServerVadVoiceMode != true -> navController.navigate(Screen.SettingSpeech)
+                            else -> onStartVoiceMode()
+                        }
+                    },
+                    newChat = conversation.messageNodes.isEmpty(),
                     voiceState = voiceState,
                     onStopVoiceMode = vm.voiceSession::stop,
                     state = inputState,
@@ -761,7 +768,7 @@ private fun ChatPageContent(
                             display = setting.displaySetting,
                             bigScreen = bigScreen,
                             onMenu = { scope.launch { drawerState.open() } },
-                            onSettings = { navController.navigate(Screen.Setting) },
+                            onSettings = { navController.navigate(Screen.Account) },
                         )
                     } else if (setting.displaySetting.cleanLayout) {
                         CleanTopBarPanel(settings = setting, hazeState = hazeState) {
@@ -969,7 +976,7 @@ private fun TopBar(
                 ) {
                     val model = settings.resolveChatModel(conversation.chatModelId, conversation.assistantId)
                     Text(
-                        text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_chat) },
+                        text = conversation.title.ifBlank { stringResource(R.string.mx_chat) },
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium,
                         overflow = TextOverflow.Ellipsis,
@@ -990,7 +997,7 @@ private fun TopBar(
                         // ellipsize. Custom measure, not weight, so the frosted pill still hugs the
                         // text instead of stretching to the title slot.
                         TopBarSubtitleLine(
-                            assistantName = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                            assistantName = stringResource(R.string.mx_magin),
                             modelName = model.displayName,
                             usedTokens = usedTokens,
                             color = LocalContentColor.current.copy(0.65f),

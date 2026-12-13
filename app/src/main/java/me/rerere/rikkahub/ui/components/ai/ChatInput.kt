@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import androidx.compose.foundation.layout.PaddingValues
+import me.rerere.hugeicons.stroke.Mic01
+import me.rerere.hugeicons.stroke.Voice
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.Screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -140,6 +145,7 @@ fun ChatInput(
     currentModel: Model?,
     onSetup: () -> Unit,
     showDisclaimer: Boolean,
+    newChat: Boolean,
     enableSearch: Boolean,
     onUpdateChatModel: (Model) -> Unit,
     onUpdateModelReasoningLevel: (Model, ReasoningLevel) -> Unit,
@@ -205,6 +211,7 @@ fun ChatInput(
         if (loading && state.isEmpty()) onCancelClick() else onLongSendClick()
     }
 
+    val nav = LocalNavController.current
     val asr = LocalASRState.current
     val asrState by asr.state.collectAsState()
     val hapticFeedback = LocalHapticFeedback.current
@@ -259,11 +266,11 @@ fun ChatInput(
     // Keep the text field in one stable slot. No measuring or reparenting as focus changes.
     val cleanLayout = settings.displaySetting.cleanLayout
     val useGlass = if (cleanLayout) settings.displaySetting.cleanLayoutGlass else settings.displaySetting.enableBlurEffect
-    val containerShape = RoundedCornerShape(if (cleanLayout) 16.dp else 25.dp)
+    val containerShape = RoundedCornerShape(30.dp)
     val darkTheme = LocalDarkMode.current
     val cleanOpacity = if (cleanLayout) settings.displaySetting.cleanLayoutBottomOpacity else 1f
     val colors = MaterialTheme.colorScheme
-    val cardColor = if (cleanLayout) cleanPanelFill(cleanOpacity) else colors.surface
+    val cardColor = if (cleanLayout) cleanPanelFill(cleanOpacity) else colors.surfaceContainerHigh
     val outline = when {
         cleanLayout -> cleanPanelOutline(darkTheme)
         isFocused -> colors.primary.copy(alpha = 0.56f)
@@ -325,7 +332,7 @@ fun ChatInput(
                                 .coerceIn(CleanInputPaddingMinDp, CleanInputPaddingMaxDp).dp,
                         )
                     } else {
-                        Modifier.padding(start = 11.dp, end = 11.dp, top = 4.dp, bottom = 11.dp)
+                        Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     },
                     verticalArrangement = Arrangement.spacedBy(if (cleanLayout) 6.dp else 2.dp)
                 ) {
@@ -343,62 +350,55 @@ fun ChatInput(
                         MediaFileInputRow(state = state)
                     }
 
-                    TextInputRow(
-                        state = state,
-                        completionProviders = completionProviders,
-                        inputFocus = inputFocus,
-                        onSendMessage = { sendMessage() },
-                        onFocusChanged = { isFocused = it },
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val moreButton: @Composable () -> Unit = {
-                            ActionIconButton(onClick = onMoreClick, outlined = true) {
+                    // Focus only changes the outline. Keep the IME and cursor in the same slot
+                    // as text wraps, dictation starts, or the action row becomes visible.
+                    val drafting = !state.isEmpty() || state.isEditing()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (!loading && !voiceState.isActive && !asrState.isRecording && onStartVoiceMode != null) {
+                            Surface(onClick = onStartVoiceMode, shape = CircleShape, color = Color(0xFF1763EA),
+                                contentColor = Color.White, modifier = Modifier.size(40.dp)) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(HugeIcons.Voice, stringResource(R.string.maginx_voice), Modifier.size(21.dp))
+                                }
+                            }
+                        }
+                        if (asrState.isRecording || (!voiceState.isActive && !loading)) {
+                            if (asrState.isAvailable || asrState.isRecording) AsrButton(state = asrState, onClick = onAsrClick)
+                            else ActionIconButton(onClick = { nav.navigate(Screen.SettingSpeech) }) {
+                                Icon(HugeIcons.Mic01, stringResource(R.string.maginx_voice), Modifier.size(21.dp))
+                            }
+                        }
+                        TextInputRow(
+                            modifier = Modifier.weight(1f), state = state, newChat = newChat,
+                            completionProviders = completionProviders, inputFocus = inputFocus,
+                            onSendMessage = { sendMessage() }, onFocusChanged = { isFocused = it },
+                        )
+                        if (!drafting && !loading) {
+                            ActionIconButton(onClick = onMoreClick) {
                                 Icon(HugeIcons.Add01, stringResource(R.string.more_options))
                             }
+                        } else if (!asrState.isRecording) {
+                            SendButton(loading = loading, empty = state.isEmpty(), onClick = { sendMessage() },
+                                onLongClick = { sendMessageWithoutAnswer() })
                         }
-                        if (!cleanLayout) moreButton()
-                        // Let the label yield to actions on narrow displays and large font sizes.
-                        Box(Modifier.weight(1f)) {
-                            ModelReasoningChip(
-                                model = effectiveChatModel,
-                                assistant = assistant,
-                                modelListState = modelList,
-                                onClick = ::chooseModel,
-                                onUpdateChatModel = onUpdateChatModel,
-                                onUpdateModelReasoningLevel = onUpdateModelReasoningLevel,
-                            )
-                        }
-                        if ((isFocused && !state.isEmpty()) || state.textContent.text.contains('\n')) {
-                            ActionIconButton(onClick = { isFullScreen = true }) {
-                                Icon(HugeIcons.Fullscreen, stringResource(R.string.text_area_fullscreen_edit), Modifier.size(19.dp))
+                    }
+                    if (drafting) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                ModelReasoningChip(model = effectiveChatModel, assistant = assistant,
+                                    modelListState = modelList, onClick = ::chooseModel,
+                                    onUpdateChatModel = onUpdateChatModel,
+                                    onUpdateModelReasoningLevel = onUpdateModelReasoningLevel)
                             }
-                        }
-                        SearchPickerButton(
-                            enableSearch = enableSearch,
-                            settings = settings,
-                            model = effectiveChatModel,
-                            modifier = Modifier.size(36.dp),
-                            onUpdateSearchMode = onUpdateSearchMode,
-                            onUpdateSearchService = onUpdateSearchService,
-                        )
-                        if (cleanLayout) moreButton()
-                        // Keep recording visible after the first transcript arrives, and never
-                        // displace the stop action while the assistant is generating.
-                        val voiceAvailable = !voiceState.isActive && asrState.isAvailable
-                        if (asrState.isRecording || (voiceAvailable && !loading && state.isEmpty())) {
-                            AsrButton(state = asrState, onClick = onAsrClick)
-                        }
-                        if (!asrState.isRecording) {
-                            SendButton(
-                                loading = loading,
-                                empty = state.isEmpty(),
-                                onClick = { sendMessage() },
-                                onLongClick = { sendMessageWithoutAnswer() },
-                            )
+                            ActionIconButton(onClick = { isFullScreen = true }) {
+                                Icon(HugeIcons.Fullscreen, stringResource(R.string.text_area_fullscreen_edit), Modifier.size(18.dp))
+                            }
+                            SearchPickerButton(enableSearch = enableSearch, settings = settings, model = effectiveChatModel,
+                                modifier = Modifier.size(38.dp), onUpdateSearchMode = onUpdateSearchMode,
+                                onUpdateSearchService = onUpdateSearchService)
+                            ActionIconButton(onClick = onMoreClick) {
+                                Icon(HugeIcons.Add01, stringResource(R.string.more_options))
+                            }
                         }
                     }
 
@@ -407,7 +407,7 @@ fun ChatInput(
                     }
                 }
             }
-            if (showDisclaimer && !isFocused) {
+            if (showDisclaimer && state.isEmpty()) {
                 Text(
                     stringResource(R.string.maginx_disclaimer),
                     style = MaterialTheme.typography.bodySmall,
@@ -579,6 +579,7 @@ private fun ActionIconButton(
 
 @Composable
 private fun TextInputRow(
+    newChat: Boolean,
     state: ChatInputState,
     completionProviders: List<ChatCompletionProvider>,
     onSendMessage: () -> Unit,
@@ -707,8 +708,9 @@ private fun TextInputRow(
                 },
             shape = MaterialTheme.shapes.largeIncreased,
             placeholder = {
-                Text(stringResource(R.string.chat_input_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (newChat) R.string.mx_ask else R.string.mx_reply), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
+            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 10.dp),
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,

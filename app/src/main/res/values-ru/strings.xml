@@ -871,7 +871,7 @@
   <string name="setting_page_search_title">Служба поиска</string>
   <string name="setting_page_share">Поделиться</string>
   <string name="setting_page_share_desc">Поделиться этим приложением с друзьями</string>
-  <string name="setting_page_share_text">maginx-Agent — открытый Android-ассистент с ИИ\n\nПроект: https://github.com/Divinemaginmc/Maginx-agent-pure</string>
+  <string name="setting_page_share_text">maginx-Agent — открытый Android-ассистент с ИИ\n\nПроект: https://github.com/Divinemaginmc/maginX-Agent</string>
   <string name="setting_page_theme_setting">Тема</string>
   <string name="setting_page_theme_setting_desc">Настроить цветовую схему приложения</string>
   <string name="setting_theme_page_preset_themes">Предустановленные темы</string>

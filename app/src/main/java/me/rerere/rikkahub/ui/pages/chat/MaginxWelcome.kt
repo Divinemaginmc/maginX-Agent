@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -74,7 +79,7 @@ private val brandFont = FontFamily(
     Font(
         R.font.google_sans_flex,
         variationSettings = FontVariation.Settings(
-            FontVariation.weight(570),
+            FontVariation.weight(720),
             FontVariation.opticalSizing(22.sp),
         ),
     )
@@ -96,41 +101,41 @@ internal fun MaginxHeader(
                 }
             }
         },
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(32.dp))
-                Text(
-                    stringResource(R.string.app_name),
-                    fontFamily = brandFont,
-                    fontSize = 20.sp,
-                    letterSpacing = (-0.7).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
+        title = { MaginWordmark() },
         actions = {
-            if (display.userAvatar is Avatar.Dummy) {
-                IconButton(onClick = onSettings, modifier = Modifier.padding(end = 6.dp)) {
-                    Image(
-                        painterResource(R.drawable.maginx_horizon),
-                        contentDescription = stringResource(R.string.settings),
-                        modifier = Modifier.size(36.dp).clip(CircleShape),
-                    )
-                }
-            } else {
-                UIAvatar(
-                    name = display.userNickname,
-                    value = display.userAvatar,
-                    modifier = Modifier.padding(end = 12.dp).size(36.dp),
-                    onClick = onSettings,
-                )
-            }
+            val account = me.rerere.rikkahub.maginid.AccountAppearanceStore.current.collectAsState().value
+            UIAvatar(name = account?.name ?: stringResource(R.string.mx_account),
+                value = account?.avatar ?: Avatar.Dummy, fallbackImage = R.drawable.maginx_horizon,
+                modifier = Modifier.padding(end = 12.dp).size(34.dp), onClick = onSettings)
         },
     )
+}
+
+/** One pass of light, masked by the ribbon alpha. No infinite animation on standby. */
+@Composable
+internal fun MaginWordmark(modifier: Modifier = Modifier, large: Boolean = false) {
+    val glint = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { glint.animateTo(1f, tween(920)) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(if (large) 34.dp else 30.dp)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val progress = glint.value
+                if (progress > 0f && progress < 1f) {
+                    val x = size.width * (progress * 2.2f - 0.7f)
+                    drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.78f), Color.Transparent),
+                        start = Offset(x, 0f), end = Offset(x + size.width * 0.55f, size.height * 0.18f)),
+                        blendMode = BlendMode.SrcAtop)
+                }
+            })
+        val accent = MaterialTheme.colorScheme.primary
+        Text(buildAnnotatedString {
+            append("Magin ")
+            withStyle(SpanStyle(color = accent, fontStyle = FontStyle.Italic)) { append("X") }
+        }, fontFamily = brandFont, letterSpacing = (-0.85).sp, fontSize = if (large) 25.sp else 20.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 private data class Starter(val icon: Int, val name: Int, val prompt: Int)
@@ -169,7 +174,7 @@ internal fun MaginxWelcome(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            CompanionArt(if (compact) 82.dp else if (wide) 144.dp else 118.dp)
+            CompanionArt(if (compact) 68.dp else if (wide) 116.dp else 94.dp)
             Greeting(compact, wide)
             FlowRow(
                 modifier = Modifier.widthIn(max = 730.dp).padding(
@@ -193,7 +198,7 @@ internal fun MaginxWelcome(
                         border = BorderStroke(1.dp, colors.outlineVariant),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 13.dp, vertical = 11.dp),
+                            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 13.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
@@ -222,7 +227,7 @@ private fun Greeting(compact: Boolean, wide: Boolean) {
     }
     val title = stringResource(R.string.maginx_welcome)
     val today = stringResource(R.string.maginx_today)
-    val size = if (compact) 28 else if (wide) 42 else 35
+    val size = if (compact) 24 else if (wide) 36 else 29
     Text(
         text = buildAnnotatedString {
             append(if (wide) title.replace('\n', ' ') else title)

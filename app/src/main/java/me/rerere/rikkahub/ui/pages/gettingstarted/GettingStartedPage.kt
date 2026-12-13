@@ -127,10 +127,6 @@ fun GettingStartedPage() {
                 IntroCard(done = doneCount, total = steps.size)
             }
 
-            item(key = "magin-id") {
-                me.rerere.rikkahub.maginid.MaginAccountEntry()
-            }
-
             val engines = settings.providers.filter {
                 it is ProviderSetting.LiteRtLocal || it is ProviderSetting.LlamaCppLocal
             }

@@ -19,11 +19,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 internal class MaginProblem(val code: String) : Exception()
-internal class MaginProfile(val email: String, val name: String)
+internal class MaginProfile(val email: String, val name: String, val subject: String)
 internal enum class Proof(val wire: String) { REGISTER("register"), LINK("link"), RESET("reset") }
 
 internal class MaginIdClient(context: Context) {
-    private val vault by lazy { MaginSessionVault(context.applicationContext) }
+    private val app = context.applicationContext
+    private val vault by lazy { MaginSessionVault(app) }
 
     private companion object {
         const val PUBLIC_KEY = "sb_publishable_AsnfV4X9pxGyUzEoa8h8yA_pJvjLh4W"
@@ -62,7 +63,8 @@ internal class MaginIdClient(context: Context) {
     }
 
     private fun profile(data: JSONObject): MaginProfile = MaginProfile(
-        data.optString("email"), if (data.isNull("name")) "" else data.optString("name")
+        data.optString("email"), if (data.isNull("name")) "" else data.optString("name"),
+        (data.opt("sub") as? String)?.takeIf { it.isNotBlank() } ?: throw MaginProblem("unavailable")
     )
 
     private fun revoke(token: String): Boolean = runCatching {
@@ -73,22 +75,30 @@ internal class MaginIdClient(context: Context) {
         val token = checked(result).optString("token")
         if (!MaginIdRules.session(token)) throw MaginProblem("unavailable")
         try {
-            vault.save(token)
-        } catch (_: Exception) {
+            // All sign-in methods resolve identity through the same authenticated endpoint.
+            val verified = profile(checked(post("/rest/v1/rpc/mx_me", JSONObject().put("p_tok", token))))
+            try { vault.save(token) } catch (_: Exception) { throw MaginProblem("storage") }
+            AccountAppearanceStore.select(app, verified)
+            return verified
+        } catch (error: Exception) {
             revoke(token)
-            throw MaginProblem("storage")
+            throw error
         }
-        return profile(result)
     }
 
     suspend fun current(): MaginProfile? = withContext(Dispatchers.IO) {
         guard.withLock {
-            val token = vault.read() ?: return@withLock null
+            val token = vault.read() ?: run {
+                AccountAppearanceStore.select(app, null)
+                return@withLock null
+            }
             val result = post("/rest/v1/rpc/mx_me", JSONObject().put("p_tok", token))
-            if (result.optString("error") == "signed_out") {
+            val account = if (result.optString("error") == "signed_out") {
                 vault.clear()
                 null
             } else profile(checked(result))
+            AccountAppearanceStore.select(app, account)
+            account
         }
     }
 
@@ -96,6 +106,7 @@ internal class MaginIdClient(context: Context) {
         guard.withLock {
             val token = runCatching { vault.read() }.getOrNull()
             vault.clear()
+            AccountAppearanceStore.select(app, null)
             token != null && revoke(token)
         }
     }

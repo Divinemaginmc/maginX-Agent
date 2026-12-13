@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.hugeicons.stroke.ChartColumn
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -117,7 +118,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
 
     Scaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
+            androidx.compose.material3.CenterAlignedTopAppBar(
                 title = {
                     Text(text = stringResource(R.string.settings))
                 },
@@ -150,7 +151,10 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         containerColor = CustomColors.topBarColors.containerColor
     ) { innerPadding ->
         val hubStyle = settings.displaySetting.settingsHubStyle
-        val sections = remember(hubStyle) { settingsHubSections(hubStyle) }
+        val sections = remember(hubStyle) { settingsHubSections(hubStyle).mapNotNull { section ->
+            val remaining = section.items - relocatedItems
+            if (remaining.isEmpty()) null else section.copy(items = remaining)
+        } }
         val shareText = stringResource(R.string.setting_page_share_text)
         val shareLabel = stringResource(R.string.setting_page_share)
         val noShareApp = stringResource(R.string.setting_page_no_share_app)
@@ -160,16 +164,9 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             contentPadding = innerPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item("magin-id") {
-                me.rerere.rikkahub.maginid.MaginAccountEntry()
-            }
-
-            item("signature-shortcuts") {
-                SignatureShortcuts(
-                    assistantId = settings.getCurrentAssistant().id.toString(),
-                    configured = settings.hasConfiguredModel(),
-                    nav = navController,
-                )
+            item("account") {
+                HubRow(R.string.mx_account, HugeIcons.Lock, Screen.Account)
+                HubRow(R.string.mx_usage, HugeIcons.ChartColumn, Screen.Stats)
             }
 
             sections.forEach { section ->
@@ -216,35 +213,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                                         leadingContent = { Icon(icon, null) },
                                         supportingContent = {
                                             copy.descriptionRes?.let { Text(stringResource(it)) }
-                                        },
-                                        trailingContent = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                var showQQGroupSheet by remember { mutableStateOf(false) }
-                                                IconButton(onClick = { showQQGroupSheet = true }) {
-                                                    Icon(
-                                                        imageVector = TencentQQIcon,
-                                                        contentDescription = stringResource(R.string.accessibility_qq),
-                                                        tint = MaterialTheme.colorScheme.secondary
-                                                    )
-                                                }
-                                                if (showQQGroupSheet) {
-                                                    QQGroupBottomSheet(onDismiss = { showQQGroupSheet = false })
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        context.openUrl("https://discord.gg/9weBqxe5c4")
-                                                    }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = DiscordIcon,
-                                                        contentDescription = stringResource(R.string.accessibility_discord),
-                                                        tint = MaterialTheme.colorScheme.secondary
-                                                    )
-                                                }
-                                            }
                                         },
                                         headlineContent = { Text(stringResource(copy.titleRes)) },
                                     )
@@ -326,90 +294,4 @@ private fun hubItemIcon(id: SettingsHubItemId): ImageVector = when (id) {
     SettingsHubItemId.ABOUT -> HugeIcons.Clapping01
     SettingsHubItemId.SPONSOR -> HugeIcons.InLove
     SettingsHubItemId.SHARE -> HugeIcons.Share04
-}
-
-@Composable
-private fun SignatureShortcuts(assistantId: String, configured: Boolean, nav: Navigator) {
-    val shortcuts = remember(assistantId, configured) {
-        listOf(
-            if (configured) Triple(R.drawable.maginx_local, R.string.maginx_models, Screen.SettingModels)
-            else Triple(R.drawable.maginx_local, R.string.maginx_setup, Screen.GettingStarted),
-            Triple(R.drawable.maginx_voice, R.string.maginx_voice, Screen.SettingSpeech),
-            Triple(R.drawable.maginx_appearance, R.string.maginx_appearance, Screen.SettingPreferencesTheme),
-            Triple(R.drawable.maginx_memory, R.string.maginx_memory, Screen.AssistantMemory(assistantId)),
-            Triple(R.drawable.maginx_workspace, R.string.maginx_workspaces, Screen.Workspaces),
-        )
-    }
-    LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(shortcuts.size) { index ->
-            val (art, label, destination) = shortcuts[index]
-            Surface(
-                onClick = { nav.navigate(destination) },
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Column(
-                    Modifier.width(108.dp).padding(horizontal = 6.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(art), null, Modifier.size(46.dp))
-                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-                }
-            }
-        }
-    }
-}
-
-private data class QQGroup(
-    val name: String,
-    val key: String? = null,
-    val number: String? = null,
-    val icon: ImageVector = TencentQQIcon,
-)
-
-private val QQ_GROUPS = listOf(
-    QQGroup("RikkaHub 一群", "4POE46u9e_zoy1TkNfWdCvueR9CKFJdk"),
-    QQGroup("RikkaHub 二群", "Qsm0whzbPsm1UyNpR683ulLyMZ2Pqrw0"),
-    QQGroup("RikkaHub 三群", "Qc9oP-9tXioZeQEvEvI2_owWtBAIx3lS"),
-    QQGroup("抖音一群", number = "569655479852", icon = HugeIcons.Tiktok),
-)
-
-@Composable
-private fun QQGroupBottomSheet(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            QQ_GROUPS.forEach { group ->
-                ListItem(
-                    onClick = {
-                        if (group.number != null) {
-                            context.writeClipboardText(group.number)
-                            Toast.makeText(context, "群号已复制", Toast.LENGTH_SHORT).show()
-                        } else {
-                            context.joinQQGroup(group.key)
-                        }
-                        onDismiss()
-                    },
-                    supportingContent = group.number?.let { number ->
-                        { Text(number) }
-                    },
-                    leadingContent = {
-                        Icon(
-                            imageVector = group.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                    },
-                ) {
-                    Text(group.name)
-                }
-            }
-        }
-    }
 }

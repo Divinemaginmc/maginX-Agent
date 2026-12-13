@@ -160,15 +160,15 @@ fun SettingAboutPage() {
                             headlineContent = { Text(stringResource(R.string.maginx_upstream)) },
                         )
                         item(
-                            onClick = { context.openUrl("https://github.com/Divinemaginmc/Maginx-agent-pure") },
+                            onClick = { context.openUrl("https://github.com/Divinemaginmc/maginX-Agent") },
                             leadingContent = { Icon(HugeIcons.Github, null) },
-                            supportingContent = { Text("github.com/Divinemaginmc/Maginx-agent-pure") },
+                            supportingContent = { Text("github.com/Divinemaginmc/maginX-Agent") },
                             headlineContent = { Text(stringResource(R.string.about_page_github)) },
                         )
                         item(
-                            onClick = { context.openUrl("https://github.com/Divinemaginmc/Maginx-agent-pure/blob/master/LICENSE") },
+                            onClick = { context.openUrl("https://github.com/Divinemaginmc/maginX-Agent/blob/main/LICENSE") },
                             leadingContent = { Icon(HugeIcons.File02, null) },
-                            supportingContent = { Text("github.com/Divinemaginmc/Maginx-agent-pure/blob/master/LICENSE") },
+                            supportingContent = { Text("github.com/Divinemaginmc/maginX-Agent/blob/main/LICENSE") },
                             headlineContent = { Text(stringResource(R.string.about_page_license)) },
                         )
                     }

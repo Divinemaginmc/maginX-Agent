@@ -82,6 +82,7 @@ sealed class ConversationListItem {
 @Composable
 fun ConversationList(
     current: Conversation,
+    header: (@Composable () -> Unit)? = null,
     conversations: LazyPagingItems<ConversationListItem>,
     conversationJobs: Collection<Uuid>,
     listState: LazyListState,
@@ -93,7 +94,6 @@ fun ConversationList(
     onDelete: (Conversation) -> Unit = {},
     onRename: (Conversation) -> Unit = {},
     onPin: (Conversation) -> Unit = {},
-    onMoveToAssistant: (Conversation) -> Unit = {},
     onMoveToFolder: (Conversation) -> Unit = {},
     onToggleSelect: (Conversation) -> Unit = {},
     onEnterSelection: (Conversation) -> Unit = {},
@@ -101,7 +101,7 @@ fun ConversationList(
     var hasScrolledToCurrent by remember(current.id) { mutableStateOf(false) }
 
     LaunchedEffect(current.id, conversations.itemCount, hasScrolledToCurrent) {
-        if (hasScrolledToCurrent) return@LaunchedEffect
+        if (header != null || hasScrolledToCurrent) return@LaunchedEffect
         val currentIndex = conversations.itemSnapshotList.items.indexOfFirst {
             (it as? ConversationListItem.Item)?.conversation?.id == current.id
         }
@@ -120,6 +120,7 @@ fun ConversationList(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (header != null) item(key = "navigation") { header() }
         val refresh = conversations.loadState.refresh
         if (conversations.itemCount == 0 && refresh !is LoadState.Loading) {
             item(key = "empty") {
@@ -176,7 +177,6 @@ fun ConversationList(
                         onDelete = onDelete,
                         onRename = onRename,
                         onPin = onPin,
-                        onMoveToAssistant = onMoveToAssistant,
                         onMoveToFolder = onMoveToFolder,
                         onToggleSelect = onToggleSelect,
                         onEnterSelection = onEnterSelection,
@@ -249,7 +249,6 @@ private fun ConversationItem(
     onDelete: (Conversation) -> Unit = {},
     onRename: (Conversation) -> Unit = {},
     onPin: (Conversation) -> Unit = {},
-    onMoveToAssistant: (Conversation) -> Unit = {},
     onMoveToFolder: (Conversation) -> Unit = {},
     onToggleSelect: (Conversation) -> Unit = {},
     onEnterSelection: (Conversation) -> Unit = {},
@@ -329,7 +328,7 @@ private fun ConversationItem(
             Text(
                 text = conversation.title.ifBlank { stringResource(id = R.string.chat_page_new_message) },
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
                 color = if (highlight) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -388,11 +387,6 @@ private fun ConversationItem(
                             text = stringResource(R.string.chat_page_rename_chat),
                             icon = HugeIcons.PencilEdit01,
                             onClick = { onRename(conversation) },
-                        ),
-                        AppMenuEntry(
-                            text = stringResource(R.string.chat_page_move_to_assistant),
-                            icon = HugeIcons.Forward02,
-                            onClick = { onMoveToAssistant(conversation) },
                         ),
                         AppMenuEntry(
                             text = stringResource(R.string.chat_page_move_to_folder),

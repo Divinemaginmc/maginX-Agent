@@ -883,7 +883,7 @@
   <string name="setting_page_search_title">خدمة البحث</string>
   <string name="setting_page_share">مشاركة</string>
   <string name="setting_page_share_desc">شارك هذا التطبيق مع الأصدقاء</string>
-  <string name="setting_page_share_text">maginx-Agent - مساعد ذكاء اصطناعي مفتوح المصدر لـ Android\n\nالمشروع: https://github.com/Divinemaginmc/Maginx-agent-pure</string>
+  <string name="setting_page_share_text">maginx-Agent - مساعد ذكاء اصطناعي مفتوح المصدر لـ Android\n\nالمشروع: https://github.com/Divinemaginmc/maginX-Agent</string>
   <string name="setting_page_theme_setting">إعدادات السمة</string>
   <string name="setting_page_tts_service">خدمة تحويل النص إلى كلام</string>
   <string name="setting_page_tts_service_desc">تكوين مزوّدي خدمة تحويل النص إلى كلام</string>

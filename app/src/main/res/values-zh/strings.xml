@@ -1106,7 +1106,7 @@
   <string name="setting_page_search_title">搜索服务</string>
   <string name="setting_page_share">分享</string>
   <string name="setting_page_share_desc">分享本APP给朋友</string>
-  <string name="setting_page_share_text">maginx-Agent - 开源安卓AI助手\n\n项目地址: https://github.com/Divinemaginmc/Maginx-agent-pure</string>
+  <string name="setting_page_share_text">maginx-Agent - 开源安卓AI助手\n\n项目地址: https://github.com/Divinemaginmc/maginX-Agent</string>
   <string name="setting_page_theme_setting">自定义主题</string>
   <string name="setting_page_theme_setting_desc">自定义应用配色方案</string>
   <string name="setting_theme_page_preset_themes">预设主题</string>
