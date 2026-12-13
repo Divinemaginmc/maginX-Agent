@@ -44,6 +44,7 @@ import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
+import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.ToolApprovalState
@@ -1721,7 +1722,8 @@ class ChatService(
         } else {
             model.displayName
         }
-        val useExternalWebSearch = shouldUseExternalWebSearch(assistant, model)
+        val chatOnly = KeylessGateway.chatOnly(resolvedProvider, model)
+        val useExternalWebSearch = !chatOnly && shouldUseExternalWebSearch(assistant, model)
 
         val generationResult = runCatching {
             // reset suggestions
@@ -1738,7 +1740,9 @@ class ChatService(
             // Deliberately once per conversation: Assistant.localTools defaults to time_info, so
             // nearly every assistant has something to advertise, and an unguarded warning would
             // fire on every single turn.
-            if (!model.abilities.contains(ModelAbility.TOOL)) {
+            // Chat-only is intentional for keyless models. The picker explains this choice;
+            // an assistant's default time_info isn't a failed MCP connection.
+            if (!chatOnly && !model.abilities.contains(ModelAbility.TOOL)) {
                 val advertisesTools = useExternalWebSearch ||
                     mcpManager.getAllAvailableTools().isNotEmpty() ||
                     assistant.localTools.isNotEmpty()
@@ -1756,7 +1760,7 @@ class ChatService(
             val conversation = getConversationFlow(conversationId).value
 
             try {
-                chatToolFactory.validateMcpServerNames()
+                if (!chatOnly) chatToolFactory.validateMcpServerNames()
             } catch (error: InvalidMcpServerNamesException) {
                 sessions[conversationId]?.messageQueue?.pause()
                 addError(
@@ -1913,12 +1917,17 @@ class ChatService(
                 inputTransformers = buildList {
                     addAll(inputTransformers)
                     add(templateTransformer)
-                    add(workspaceReminderTransformer)
+                    if (!chatOnly) add(workspaceReminderTransformer)
                     // 放在最后: 估算的是已注入模板 / workspace 引导之后的最终请求上下文
                     add(ContextBudgetReminderTransformer)
                 },
                 outputTransformers = outputTransformers,
                 tools = buildList {
+                    // Keep the normal approval/validation path for a previously requested tool
+                    // if the user switched models while it awaited approval.
+                    if (chatOnly && messagesForGeneration.lastOrNull()?.getTools()?.any { it.canResumeExecution } != true) {
+                        return@buildList
+                    }
                     // Synchronise the live dispatch profile before tool resolution so
                     // subagent_dispatch is registered when the profile != NEVER.
                     // generateText was the missing third call site (fast-path and

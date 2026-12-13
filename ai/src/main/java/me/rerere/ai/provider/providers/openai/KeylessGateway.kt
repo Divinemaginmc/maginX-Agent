@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import okhttp3.Request
@@ -17,7 +18,12 @@ enum class KeylessGateway(val title: String, val endpoint: String) {
 
     // Kilo documents this server-routed alias separately from its rotating model catalog.
     fun starter(): Model? = when (this) {
-        KILO -> Model(modelId = "kilo-auto/free", displayName = "Kilo Auto Free")
+        // Kilo's buildAutoModelCatalogEntry advertises `tools` on this virtual route.
+        // Individual free models still depend on their own supported_parameters.
+        KILO -> Model(
+            modelId = "kilo-auto/free", displayName = "Kilo Auto Free",
+            abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"),
+        )
         HORDE -> null // Only online chat workers advertised by /models.
     }
 
@@ -36,12 +42,18 @@ enum class KeylessGateway(val title: String, val endpoint: String) {
             if (this == KILO && listOfNotNull(model.pricePromptPerToken, model.priceCompletionPerToken).any { it != 0.0 }) {
                 return@mapNotNull null
             }
-            model
+            if (this == KILO && id == "kilo-auto/free" && obj["supported_parameters"] == null) {
+                model.copy(abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"))
+            } else model
         }
         return (models + listOfNotNull(starter())).distinctBy { it.modelId }
     }
 
     companion object {
+        /** Also covers pre-update starter rows. Don't silently grant tools to a saved model. */
+        fun chatOnly(provider: ProviderSetting, model: Model): Boolean =
+            provider is ProviderSetting.OpenAI && from(provider) != null && ModelAbility.TOOL !in model.abilities
+
         fun from(p: ProviderSetting.OpenAI): KeylessGateway? {
             if (p.apiKey.isNotBlank() || p.customHeaders.isNotEmpty() || p.useResponseApi ||
                 p.chatCompletionsPath != "/chat/completions") return null

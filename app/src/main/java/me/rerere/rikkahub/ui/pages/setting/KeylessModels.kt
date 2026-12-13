@@ -21,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
@@ -42,7 +43,15 @@ internal fun Settings.useKeyless(gateway: KeylessGateway, model: Model): Setting
         it.modelId == model.modelId && it.type == ModelType.CHAT && it.providerOverwrite == null &&
             it.customHeaders.isEmpty() && it.customBodies.isEmpty()
     }
-    val enabled = base.copy(enabled = true, models = if (saved == null) base.models + model else base.models)
+    // Re-selecting a preset updates the tool switch in place. Keep the UUID referenced
+    // by conversations, plus the user's display name, pricing and other abilities.
+    val models = if (saved == null) base.models + model else base.models.map { previous ->
+        if (previous.id != saved.id) previous else previous.copy(
+            abilities = previous.abilities.filterNot { it == ModelAbility.TOOL } +
+                model.abilities.filter { it == ModelAbility.TOOL },
+        )
+    }
+    val enabled = base.copy(enabled = true, models = models)
     val current = getCurrentAssistant().id
     return copy(
         providers = if (existing == null) listOf(enabled) + providers else providers.map {
@@ -148,6 +157,9 @@ private fun GatewayPicker(gateway: KeylessGateway, onUse: (Model) -> Unit) {
                             RadioButton(selected, onClick = null)
                             Column {
                                 Text(candidate.displayName)
+                                Text(stringResource(if (ModelAbility.TOOL in candidate.abilities)
+                                    R.string.keyless_tools else R.string.keyless_chat_only),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 if (candidate.displayName != candidate.modelId) {
                                     Text(candidate.modelId, style = MaterialTheme.typography.bodySmall)
                                 }
@@ -158,8 +170,18 @@ private fun GatewayPicker(gateway: KeylessGateway, onUse: (Model) -> Unit) {
             }, confirmButton = { TextButton(onClick = { choices = null }) { Text(stringResource(R.string.cancel)) } })
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    val supportsTools = model?.abilities?.contains(ModelAbility.TOOL) == true
+    var enableTools by remember(model?.id) { mutableStateOf(supportsTools) }
     model?.let { selected ->
         Text(selected.displayName, style = MaterialTheme.typography.titleMedium)
+        if (supportsTools) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.keyless_tools), Modifier.weight(1f))
+                Switch(checked = enableTools, onCheckedChange = { enableTools = it })
+            }
+        }
+        Text(stringResource(if (enableTools) R.string.keyless_tool_note else R.string.keyless_chat_only),
+            style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.keyless_test_note), style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = {
             runRequest {
@@ -174,7 +196,9 @@ private fun GatewayPicker(gateway: KeylessGateway, onUse: (Model) -> Unit) {
     if (status != 0) Text(stringResource(status), color = if (status == R.string.keyless_ok)
         MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
     model?.let { selected ->
-        Button(onClick = { onUse(selected) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = {
+            onUse(if (enableTools) selected else selected.copy(abilities = selected.abilities - ModelAbility.TOOL))
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.keyless_use))
         }
     }

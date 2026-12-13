@@ -39,6 +39,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.providers.openai.ResponseStreamErrorException
 import me.rerere.ai.registry.ModelRegistry
@@ -703,6 +704,7 @@ class GenerationLoop(
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
         val providerImpl = providerManager.getProviderByType(provider)
+        val chatOnly = KeylessGateway.chatOnly(provider, model)
 
         // Replay safety: scan the input messages for tools that were Approved + began
         // execution but never produced output (process killed mid-execute). Without this
@@ -750,7 +752,17 @@ class GenerationLoop(
 
             Log.i(TAG, "streamText: start step #$stepIndex (${model.id})")
 
+            // Check if we have tool calls ready to continue after user interaction.
+            val pendingTools = messages.lastOrNull()?.getTools()?.filter {
+                it.canResumeExecution
+            } ?: emptyList()
+
             val toolsInternal = buildList {
+                // Even memory tools contribute instructions to the system prompt. Don't offer
+                // or dispatch any on a text-only turn, including after an approval resumes.
+                if (chatOnly && pendingTools.isEmpty()) {
+                    return@buildList
+                }
                 Log.i(TAG, "generateInternal: build tools($assistant)")
                 if (assistant.enableMemory) {
                     val memoryAssistantId = if (assistant.useGlobalMemory) {
@@ -773,11 +785,6 @@ class GenerationLoop(
                 }
                 addAll(tools)
             }
-
-            // Check if we have tool calls ready to continue after user interaction.
-            val pendingTools = messages.lastOrNull()?.getTools()?.filter {
-                it.canResumeExecution
-            } ?: emptyList()
 
             // Mixed-state guard: if the last message has tools STILL in Pending (waiting
             // on user approval keyboard) but nothing canResumeExecution, the existing
@@ -1646,8 +1653,7 @@ class GenerationLoop(
         val preStreamMessages = messages
         var messages: List<UIMessage> = preStreamMessages
         // Never forward private assistant headers or body overrides to an anonymous gateway.
-        val publicGateway = provider is me.rerere.ai.provider.ProviderSetting.OpenAI &&
-            me.rerere.ai.provider.providers.openai.KeylessGateway.from(provider) != null
+        val publicGateway = provider is ProviderSetting.OpenAI && KeylessGateway.from(provider) != null
         val params = TextGenerationParams(
             model = model,
             temperature = assistant.temperature,

@@ -25,6 +25,9 @@ class KeylessGatewayTest {
         val result = KeylessGateway.KILO.catalog(rows)
         assertEquals(listOf("demo:free", "kilo-auto/free"), result.map { it.modelId })
         assertTrue(ModelAbility.TOOL in result.first().abilities)
+        assertTrue(ModelAbility.TOOL in result.last().abilities)
+        val explicit = Json.parseToJsonElement("""[{"id":"kilo-auto/free","supported_parameters":[]}]""").jsonArray
+        assertFalse(ModelAbility.TOOL in KeylessGateway.KILO.catalog(explicit).single().abilities)
         assertNull(KeylessGateway.HORDE.starter())
     }
 

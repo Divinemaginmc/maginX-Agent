@@ -9,7 +9,7 @@
     <string name="keyless_horde">Choose a model with an online community worker. Anonymous requests may queue or be unavailable.</string>
     <string name="keyless_privacy">This sets the current assistant’s default. When you chat, the provider may receive history and tool results and may log them. Avoid sensitive data.</string>
     <string name="keyless_browse">Browse free models</string>
-    <string name="keyless_test_note">Testing sends only “Reply with OK.”</string>
+    <string name="keyless_test_note">Connection test: sends only “Reply with OK.” No tools are run.</string>
     <string name="keyless_use">Use for this assistant</string>
     <string name="keyless_saved">Selected %1$s. Chats with their own model keep it.</string>
     <string name="keyless_ok">Connected · Received a text reply</string>
@@ -18,4 +18,7 @@
     <string name="keyless_timeout">No response within a minute. Try another model.</string>
     <string name="keyless_empty">No free chat models are listed right now. Try again later.</string>
     <string name="keyless_error">No usable response. Check your connection or try another model.</string>
+    <string name="keyless_tools">Tool calling</string>
+    <string name="keyless_chat_only">Chat only · No assistant tools</string>
+    <string name="keyless_tool_note">Uses enabled assistant tools with your existing approval settings. Tool results can be sent to the provider.</string>
 </resources>
