@@ -278,7 +278,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                         current = conversation,
                         vm = vm,
                         settings = setting,
-                        hazeState = hazeState,
                     )
                 }
             ) {
@@ -314,7 +313,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                         loadHistory = drawerVisible,
                         vm = vm,
                         settings = setting,
-                        hazeState = hazeState,
                     )
                 }
             ) {
@@ -765,7 +763,6 @@ private fun ChatPageContent(
                 ) {
                     if (welcome) {
                         MaginxHeader(
-                            display = setting.displaySetting,
                             bigScreen = bigScreen,
                             onMenu = { scope.launch { drawerState.open() } },
                             onSettings = { navController.navigate(Screen.Account) },

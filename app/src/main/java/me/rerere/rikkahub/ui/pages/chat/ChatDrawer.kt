@@ -89,7 +89,6 @@ import me.rerere.rikkahub.data.repository.ConversationRepository
 import androidx.compose.ui.draw.clip
 import me.rerere.rikkahub.ui.context.LocalToaster
 import com.dokar.sonner.ToastType
-import dev.chrisbanes.haze.HazeState
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.toDp
 import org.koin.androidx.compose.koinViewModel
@@ -102,7 +101,6 @@ fun ChatDrawerContent(
     vm: ChatVM,
     settings: Settings,
     current: Conversation,
-    hazeState: HazeState,
     loadHistory: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
@@ -306,7 +304,7 @@ fun ChatDrawerContent(
                     IconButton(onClick = { navController.navigate(Screen.Setting) }) {
                         Icon(HugeIcons.Settings03, stringResource(R.string.settings))
                     }
-                    IconButton(onClick = { navController.navigate(Screen.Account) }) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         val profile by me.rerere.rikkahub.maginid.AccountAppearanceStore.current.collectAsStateWithLifecycle()
                         me.rerere.rikkahub.ui.components.ui.UIAvatar(
                             name = profile?.name ?: stringResource(R.string.mx_account),

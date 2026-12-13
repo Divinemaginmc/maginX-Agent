@@ -113,7 +113,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navController = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val filesManager: FilesManager = koinInject()
     val context = LocalContext.current
 
     Scaffold(
@@ -165,19 +164,14 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item("account") {
+                me.rerere.rikkahub.ui.components.ui.BackupReminderCard(
+                    settings = settings, onClick = { navController.navigate(Screen.Backup) })
                 HubRow(R.string.mx_account, HugeIcons.Lock, Screen.Account)
                 HubRow(R.string.mx_usage, HugeIcons.ChartColumn, Screen.Stats)
             }
 
             sections.forEach { section ->
                 item(section.id.name) {
-                    // Files row needs live storage stats; compute only when that section is shown.
-                    val needsStorage = section.items.contains(SettingsHubItemId.FILES)
-                    val storageState by produceState(-1 to 0L, needsStorage) {
-                        if (needsStorage) {
-                            value = filesManager.countChatFiles()
-                        }
-                    }
                     CardGroup(
                         modifier = Modifier.padding(horizontal = 8.dp),
                         title = { Text(stringResource(section.titleRes(hubStyle))) },
@@ -187,26 +181,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                             val copy = def.copyFor(hubStyle)
                             val icon = hubItemIcon(itemId)
                             when (itemId) {
-                                SettingsHubItemId.FILES -> {
-                                    item(
-                                        onClick = { navController.navigate(Screen.SettingFiles) },
-                                        leadingContent = { Icon(icon, null) },
-                                        supportingContent = {
-                                            if (storageState.first == -1) {
-                                                Text(stringResource(R.string.calculating))
-                                            } else {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.setting_page_chat_storage_desc,
-                                                        storageState.first,
-                                                        storageState.second / 1024 / 1024.0
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        headlineContent = { Text(stringResource(copy.titleRes)) },
-                                    )
-                                }
                                 SettingsHubItemId.ABOUT -> {
                                     item(
                                         onClick = { navController.navigate(Screen.SettingAbout) },

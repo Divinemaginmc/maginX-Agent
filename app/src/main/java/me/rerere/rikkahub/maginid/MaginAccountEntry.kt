@@ -91,7 +91,7 @@ internal fun AccountPage() {
 
 @Composable
 private fun MaginAccountForm(
-    client: MaginIdClient,    client: MaginIdClient,
+    client: MaginIdClient,
     profile: MaginProfile?,
     offline: Boolean,
     onProfile: (MaginProfile?) -> Unit,
@@ -190,97 +190,97 @@ private fun MaginAccountForm(
 
     androidx.activity.compose.BackHandler(enabled = busy) {}
     Box(Modifier.fillMaxWidth().imePadding().padding(14.dp), contentAlignment = Alignment.TopCenter) {
-            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.widthIn(max = 430.dp).fillMaxWidth()) {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(32.dp))
-                        Text(stringResource(R.string.mid_title), modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.mid_close)) }
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.widthIn(max = 430.dp).fillMaxWidth()) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(32.dp))
+                    Text(stringResource(R.string.mid_title), modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.mid_close)) }
+                }
+                if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (profile != null || offline) {
+                    if (offline) {
+                        Text(stringResource(R.string.mid_offline))
+                        Button(onClick = onRefresh, enabled = !busy) { Text(stringResource(R.string.mid_retry)) }
+                    } else if (profile != null) {
+                        AccountPersonalization(profile)
+                        Text(profile.email)
+                        Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
                     }
-                    if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    if (profile != null || offline) {
-                        if (offline) {
-                            Text(stringResource(R.string.mid_offline))
-                            Button(onClick = onRefresh, enabled = !busy) { Text(stringResource(R.string.mid_retry)) }
-                        } else if (profile != null) {
-                            AccountPersonalization(profile)
-                            Text(profile.email)
-                            Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
+                    if (message != 0) Text(stringResource(message))
+                    OutlinedButton(onClick = {
+                        submit {
+                            val confirmed = client.signOut()
+                            select(null)
+                            email = ""
+                            name = ""
+                            onProfile(null)
+                            if (!confirmed) message = R.string.mid_local_signout
                         }
-                        if (message != 0) Text(stringResource(message))
-                        OutlinedButton(onClick = {
-                            submit {
-                                val confirmed = client.signOut()
-                                select(null)
-                                email = ""
-                                name = ""
-                                onProfile(null)
-                                if (!confirmed) message = R.string.mid_local_signout
-                            }
-                        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mid_logout)) }
+                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mid_logout)) }
+                } else {
+                    val newPassword = mode == Proof.REGISTER || (mode == Proof.RESET && sent)
+                    val subtitle = when (mode) {
+                        Proof.REGISTER -> R.string.mid_create
+                        Proof.RESET -> R.string.mid_reset
+                        Proof.LINK -> R.string.mid_link
+                        null -> R.string.mid_caption
+                    }
+                    Text(stringResource(subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(value = email, onValueChange = { email = it.take(256) },
+                        enabled = !busy && !sent && mode != Proof.LINK, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        label = { Text(stringResource(R.string.mid_email)) }, modifier = Modifier.fillMaxWidth())
+                    if (mode == Proof.REGISTER && !sent) {
+                        OutlinedTextField(value = name, onValueChange = { name = it.take(80) }, enabled = !busy,
+                            singleLine = true, label = { Text(stringResource(R.string.mid_name)) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (sent) {
+                        Text(stringResource(R.string.mid_sent), style = MaterialTheme.typography.bodySmall)
+                        SecretField(code, { code = it.take(4097) }, R.string.mid_code, !busy)
+                    }
+                    if (mode == null || newPassword) {
+                        SecretField(password, { password = it.take(200) }, if (newPassword) R.string.mid_new_password else R.string.mid_password, !busy)
+                        if (newPassword) {
+                            SecretField(repeatPassword, { repeatPassword = it.take(200) }, R.string.mid_confirm, !busy)
+                            Text(stringResource(R.string.mid_password_rule), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (message != 0) Text(stringResource(message), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    Button(onClick = { proceed() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(when {
+                            mode == null -> R.string.mid_signin
+                            !sent -> R.string.mid_send_code
+                            mode == Proof.RESET -> R.string.mid_reset
+                            else -> R.string.mid_verify
+                        }))
+                    }
+                    if (mode == null) {
+                        if (me.rerere.rikkahub.BuildConfig.MAGIN_GOOGLE_WEB_CLIENT_ID.isNotBlank()) OutlinedButton(onClick = {
+                            clearSecrets()
+                            submit { onProfile(client.google(context)) }
+                        }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.mid_google))
+                        }
+                        TextButton(onClick = { select(Proof.REGISTER) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.mid_create))
+                        }
+                        TextButton(onClick = { select(Proof.RESET) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.mid_forgot))
+                        }
+                        Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        val newPassword = mode == Proof.REGISTER || (mode == Proof.RESET && sent)
-                        val subtitle = when (mode) {
-                            Proof.REGISTER -> R.string.mid_create
-                            Proof.RESET -> R.string.mid_reset
-                            Proof.LINK -> R.string.mid_link
-                            null -> R.string.mid_caption
-                        }
-                        Text(stringResource(subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedTextField(value = email, onValueChange = { email = it.take(256) },
-                            enabled = !busy && !sent && mode != Proof.LINK, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            label = { Text(stringResource(R.string.mid_email)) }, modifier = Modifier.fillMaxWidth())
-                        if (mode == Proof.REGISTER && !sent) {
-                            OutlinedTextField(value = name, onValueChange = { name = it.take(80) }, enabled = !busy,
-                                singleLine = true, label = { Text(stringResource(R.string.mid_name)) }, modifier = Modifier.fillMaxWidth())
-                        }
-                        if (sent) {
-                            Text(stringResource(R.string.mid_sent), style = MaterialTheme.typography.bodySmall)
-                            SecretField(code, { code = it.take(4097) }, R.string.mid_code, !busy)
-                        }
-                        if (mode == null || newPassword) {
-                            SecretField(password, { password = it.take(200) }, if (newPassword) R.string.mid_new_password else R.string.mid_password, !busy)
-                            if (newPassword) {
-                                SecretField(repeatPassword, { repeatPassword = it.take(200) }, R.string.mid_confirm, !busy)
-                                Text(stringResource(R.string.mid_password_rule), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        if (message != 0) Text(stringResource(message), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary)
-                        Button(onClick = { proceed() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text(stringResource(when {
-                                mode == null -> R.string.mid_signin
-                                !sent -> R.string.mid_send_code
-                                mode == Proof.RESET -> R.string.mid_reset
-                                else -> R.string.mid_verify
-                            }))
-                        }
-                        if (mode == null) {
-                            if (me.rerere.rikkahub.BuildConfig.MAGIN_GOOGLE_WEB_CLIENT_ID.isNotBlank()) OutlinedButton(onClick = {
-                                clearSecrets()
-                                submit { onProfile(client.google(context)) }
-                            }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.mid_google))
-                            }
-                            TextButton(onClick = { select(Proof.REGISTER) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.mid_create))
-                            }
-                            TextButton(onClick = { select(Proof.RESET) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.mid_forgot))
-                            }
-                            Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
-                        } else {
-                            if (sent) TextButton(onClick = { mode?.let { send(it) } }, enabled = !busy) { Text(stringResource(R.string.mid_resend)) }
-                            TextButton(onClick = { select(null) }, enabled = !busy) { Text(stringResource(R.string.mid_back)) }
-                        }
+                        if (sent) TextButton(onClick = { mode?.let { send(it) } }, enabled = !busy) { Text(stringResource(R.string.mid_resend)) }
+                        TextButton(onClick = { select(null) }, enabled = !busy) { Text(stringResource(R.string.mid_back)) }
                     }
                 }
             }
         }
+    }
 }
 
 @Composable

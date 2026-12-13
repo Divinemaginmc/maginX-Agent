@@ -483,7 +483,7 @@ class RouteActivity : ComponentActivity() {
                             }
 
                             entry<Screen.SettingSponsor> {
-                                SettingSponsorPage()
+                                SettingAboutPage() // Old saved destinations no longer open a donation screen.
                             }
 
                             entry<Screen.SettingSearch> {

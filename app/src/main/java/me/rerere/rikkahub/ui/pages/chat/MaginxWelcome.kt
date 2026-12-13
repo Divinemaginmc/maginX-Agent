@@ -87,7 +87,6 @@ private val brandFont = FontFamily(
 
 @Composable
 internal fun MaginxHeader(
-    display: DisplaySetting,
     bigScreen: Boolean,
     onMenu: () -> Unit,
     onSettings: () -> Unit,

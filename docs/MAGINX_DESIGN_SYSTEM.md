@@ -30,3 +30,10 @@ Use 180–280 ms ordinary transitions, spring press feedback, restrained haptics
 - Measure cold start, long Markdown streams, keyboard and drawer jank on a physical phone. Avoid per-token history scans, offscreen collectors and periodic parsing. Conflate presentation only, never model data. Verify the final chunk and cancellation.
 - Check narrow phones, large fonts, RTL, dark/light, reduced motion, search, pins and interrupted streams. Test both web transports and native unit tests. Record actual results separately from planned checks.
 - Commit milestones on the working branch. Preserve licenses, submodule pins and the APK workflow. Only run the authorized test build; verify tests, signatures and checksums. No main overwrite, merge or release.
+
+## Compact Android revision · VELOCITY 218
+
+- Keep the ribbon M and the two-tone Magin X wordmark. One masked light sweep on entry; never a continuous shimmer. Black canvas, graphite surfaces, white text and blue `#609BFF` in dark mode. Keep existing theme choices and the rendered companion.
+- Drawer order: Projects, Images, Library, Magin X, Explore, recent history. Chat stays pinned to the footer. Magin X owns model/provider setup; Explore owns tools and connections. Exclude relocated destinations from both settings layouts and their search results. Preserve old chats and assistant IDs rather than deleting legacy records.
+- Keyboard focus does not open an extra toolbar. Show Ask Magin for an empty conversation and Reply to Magin after the first message. Check dictation, live voice permissions, attachments, typing, send, stop, editing and long drafts on a small device.
+- Account appearance is device-only, keyed by the exact authenticated subject. It is not a database access policy. Do not hand a shared installation to a second user. Before enabling mandatory ownership, verify inbox recovery, offline/revoked sessions, background jobs, web access, Quick Chat, notifications, shared intents, backup restoration and upgrade rollback against an isolated test workspace. No silent data migration.
