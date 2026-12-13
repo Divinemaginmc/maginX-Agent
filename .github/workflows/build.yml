@@ -150,16 +150,20 @@ jobs:
 
       - name: Assemble optimized ARM64 perf and run unit tests
         if: env.TEST_APK == 'true'
-        run: bash .github/scripts/gradle-check.sh :app:assemblePerf :app:testPerfUnitTest :ai:testDebugUnitTest -PskipLintVital
+        run: bash .github/scripts/gradle-check.sh :app:assemblePerf :app:testPerfUnitTest :ai:testDebugUnitTest :velocity:assembleDebugAndroidTest -PskipLintVital
 
       - name: Check R8, native builds and startup placement
         if: env.TEST_APK == 'true'
         run: |
           apk=app/build/outputs/apk/perf/app-arm64-v8a-perf-unsigned.apk
           python3 .github/scripts/check-perf.py "$apk"
-          for module in llama-cpp workspace; do
-            find "$module/.cxx" -name CMakeCache.txt -path '*/arm64-v8a/*' -exec grep -H 'CMAKE_BUILD_TYPE:' {} + | grep -E '=(Release|RelWithDebInfo)$'
-          done
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -printf '%h\n' | sort -V | tail -1)
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/perf.txt"
+          grep -F "package: name='excp.rikkahub.perf'" "$RUNNER_TEMP/perf.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/perf.txt"; then
+            echo '::error::Unexpected debuggable app'; exit 1
+          fi
+          echo '::notice::Verified non-debuggable excp.rikkahub.perf'
           echo "PERF_INPUT=$apk" >> "$GITHUB_ENV"
 
       - name: Sign with pinned Velocity test identity

@@ -83,7 +83,7 @@ Full detail — what each one does, the exact tool names, and where every switch
 
 ### 0 · Install
 
-[Build the Android app](#build-from-source) and install the debug APK matching your device. The app keeps the upstream application IDs for data compatibility. A build with a different signing key cannot update an existing installation in place. Back up your data before changing installations.
+Use [Velocity](docs/VELOCITY.md) for real-device testing. The app keeps the upstream application IDs for data compatibility. A build with a different signing key cannot update an existing installation in place. Back up your data before changing installations.
 
 ### 1 · Add a model provider
 
@@ -151,20 +151,18 @@ That's the upstream experience. Everything below is the Pure layer — all optio
 
 ## Build from source
 
-**Test on a phone without installing the SDK:** open [Actions → build](https://github.com/Divinemaginmc/Maginx-agent-pure/actions/workflows/build.yml) and choose **Run workflow** on the development branch. Branches under `arena/` automatically build the signed debug variant; otherwise select the `test_apk` option. After the signing check, download the **maginx-Agent-test** artifact. Extract the ZIP and install `maginx-Agent-arm64-v8a-debug.apk` on an ARM64 phone or `maginx-Agent-universal-debug.apk` on either supported architecture. To verify the download, run `sha256sum -c SHA256SUMS` in the extracted directory.
-
-CI debug keys are temporary. Use a test device or back up your data first: if a previous build has a different signature, Android cannot update it in place.
+**Performance testing:** [Actions → build](https://github.com/Divinemaginmc/maginX-Agent/actions/workflows/build.yml) builds the release-derived `perf` variant on `arena/` branches. See [Velocity signing and benchmarks](docs/VELOCITY.md) before installing. Only the verified `maginx-Agent-Velocity-arm64` artifact is directly installable. Debug builds are for development only.
 
 Use **JDK 17**, the Android SDK (compile SDK 37), the NDK and CMake. Put **Node 22.12+**, **[Bun](https://bun.sh)** and **[pnpm](https://pnpm.io)** on the `PATH`. Use a recursive checkout for the two native submodules. Bootstrap the ignored `web-ui/bun.lock` before Gradle's frozen install, as in CI.
 
 ```bash
-git clone --recursive https://github.com/Divinemaginmc/Maginx-agent-pure.git
-cd Maginx-agent-pure
+git clone --recursive https://github.com/Divinemaginmc/maginX-Agent.git
+cd maginX-Agent
 (cd web-ui && bun install)
 
-./gradlew :app:assembleDebug      # -> app/build/outputs/apk/debug/*.apk
+./gradlew :app:assemblePerf       # optimized, unsigned until signed with the test key
 ./gradlew :app:assemblePure       # -> app/build/outputs/apk/pure/*.apk (R8-optimized, unsigned)
-./gradlew :app:testDebugUnitTest  # unit tests
+./gradlew :app:testPerfUnitTest   # unit tests
 ```
 
 | | |
@@ -268,8 +266,8 @@ Pure 不删任何功能，只让长跑变得**可存活、可观察、可封顶*
 需要 **JDK 17**、Android SDK 37、NDK、CMake 和 `PATH` 上的 Node 22.12+、**bun** 与 **pnpm**。
 
 ```bash
-git clone --recursive https://github.com/Divinemaginmc/Maginx-agent-pure.git
-cd Maginx-agent-pure
+git clone --recursive https://github.com/Divinemaginmc/maginX-Agent.git
+cd maginX-Agent
 (cd web-ui && bun install)
 ./gradlew :app:assembleDebug      # 产物：app/build/outputs/apk/debug/*.apk
 ./gradlew :app:assemblePure       # 产物：app/build/outputs/apk/pure/*.apk（R8 优化，未签名）
