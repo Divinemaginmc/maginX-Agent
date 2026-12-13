@@ -198,6 +198,13 @@ android {
 // the unit tests against that same variant — which also means the debug variant
 // (and its own copy of the llama.cpp native libs) is never built in CI.
 androidComponents {
+    onVariants(selector().withBuildType("perf")) { variant ->
+        // No producer plugin: wire our seed directory explicitly. Without this,
+        // dependency profiles alone can still produce a valid-looking binary.
+        checkNotNull(variant.sources.baselineProfiles).addStaticSourceDirectory(
+            file("src/perf/generated/baselineProfiles").absolutePath
+        )
+    }
     beforeVariants { variantBuilder ->
         if (variantBuilder.buildType !in setOf("pure", "perf")) return@beforeVariants
         (variantBuilder as? HasHostTestsBuilder)

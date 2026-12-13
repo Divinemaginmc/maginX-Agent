@@ -1,6 +1,7 @@
 """Verify actual AGP outputs. Emit each finding on the check even without log access."""
 from pathlib import Path
 from zipfile import ZipFile
+import struct
 import sys
 import re
 
@@ -26,9 +27,19 @@ with ZipFile(path) as apk:
         name = 'assets/dexopt/' + filename
         data = apk.read(name) if name in apk.namelist() else b''
         check(data.startswith(magic) and len(data) > 16, f'{filename}: {len(data)} bytes, magic={data[:4]!r}')
+    # Inspect class_defs rather than matching references to classes in secondary dex.
     dex = apk.read('classes.dex')
-    missing = [entry for entry in startup if entry.startswith('L') and entry.encode() not in dex]
-    check(not missing, f'Startup descriptors missing from primary dex: {missing}')
+    def uint(offset):
+        return struct.unpack_from('<I', dex, offset)[0]
+    def descriptor(index):
+        string_index = uint(uint(68) + 4 * index)
+        pos = uint(uint(60) + 4 * string_index)
+        while dex[pos] & 128:  # skip ULEB128 UTF-16 length
+            pos += 1
+        return dex[pos+1:dex.index(b'\0', pos+1)]
+    defined = {descriptor(uint(uint(100) + 32 * i)) for i in range(uint(96))}
+    missing = [entry for entry in startup if entry.startswith('L') and entry.encode() not in defined]
+    check(not missing, f'Startup classes missing from primary dex: {missing}')
     abis = {n.split('/')[1] for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
     check(abis == {'arm64-v8a'}, f'APK ABI: {abis}, size: {path.stat().st_size} bytes')
 config_file = Path('app/build/outputs/mapping/perf/configuration.txt')
