@@ -50,3 +50,6 @@ app/google-services.json
 *.apk
 *.idsig
 *.perfetto-trace
+
+# Reproducible offline tool (no keys embedded)
+/Velocity.html
