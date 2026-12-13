@@ -158,7 +158,18 @@ jobs:
 
       - name: Assemble optimized ARM64 perf and run unit tests
         if: env.TEST_APK == 'true'
-        run: bash .github/scripts/gradle-check.sh :app:assemblePerf :app:testPerfUnitTest :ai:testDebugUnitTest :velocity:assembleDebugAndroidTest -PskipLintVital
+        env:
+          MAGIN_GOOGLE_WEB_CLIENT_ID: ${{ vars.MAGIN_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          if [[ -z "$MAGIN_GOOGLE_WEB_CLIENT_ID" ]]; then
+            echo '::warning::Google alternative needs the MAGIN_GOOGLE_WEB_CLIENT_ID repository variable.'
+          else
+            echo '::notice::Google web client ID provided for Credential Manager.'
+          fi
+          bash .github/scripts/gradle-check.sh :app:assemblePerf :app:testPerfUnitTest :ai:testDebugUnitTest :velocity:assembleDebugAndroidTest -PskipLintVital
+          test -s app/build/test-results/testPerfUnitTest/TEST-me.rerere.rikkahub.maginid.MaginIdRulesTest.xml
+          test -s app/build/test-results/testPerfUnitTest/TEST-me.rerere.rikkahub.maginid.MaginEmailProofTest.xml
+          echo '::notice::Magin ID rules and recovery unit tests passed.'
 
       - name: Check R8, native builds and startup placement
         if: env.TEST_APK == 'true'

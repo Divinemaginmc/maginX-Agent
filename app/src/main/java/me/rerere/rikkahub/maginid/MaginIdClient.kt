@@ -23,10 +23,9 @@ internal class MaginProfile(val email: String, val name: String)
 internal enum class Proof(val wire: String) { REGISTER("register"), LINK("link"), RESET("reset") }
 
 internal class MaginIdClient(context: Context) {
-    private val vault = MaginSessionVault(context.applicationContext)
+    private val vault by lazy { MaginSessionVault(context.applicationContext) }
 
     private companion object {
-        const val ROOT = "https://ykutypzblaanhvxzrmar.supabase.co"
         const val PUBLIC_KEY = "sb_publishable_AsnfV4X9pxGyUzEoa8h8yA_pJvjLh4W"
         val guard = Mutex()
         // No app proxy, model-provider auth, logging interceptor, redirects or automatic POST retries.
@@ -37,7 +36,7 @@ internal class MaginIdClient(context: Context) {
     }
 
     private fun post(path: String, body: JSONObject, proof: String? = null): JSONObject {
-        val builder = Request.Builder().url(ROOT + path)
+        val builder = Request.Builder().url(MAGIN_ORIGIN + path)
             .header("apikey", PUBLIC_KEY).header("Cache-Control", "no-store")
             .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
         if (proof != null) {
@@ -109,30 +108,18 @@ internal class MaginIdClient(context: Context) {
     }
 
     suspend fun sendCode(email: String, intent: Proof) = withContext(Dispatchers.IO) {
-        post("/auth/v1/otp", JSONObject().put("email", MaginIdRules.normalize(email))
-            .put("create_user", intent != Proof.RESET))
+        post("/auth/v1/otp", MaginEmailProof.request(email, intent))
         Unit
     }
 
     suspend fun confirm(intent: Proof, email: String, code: String, password: String, name: String): MaginProfile? =
         withContext(Dispatchers.IO) {
             guard.withLock {
-                val response = post("/auth/v1/verify", JSONObject().put("type", "email")
-                    .put("email", MaginIdRules.normalize(email)).put("token", code))
-                val bearer = response.optString("access_token")
-                if (bearer.isBlank()) throw MaginProblem("proof")
-                try {
-                    val result = checked(post("/rest/v1/rpc/magin_id_verify", JSONObject()
-                        .put("p_action", intent.wire).put("p_password", password)
-                        .put("p_name", if (intent == Proof.REGISTER) name.trim() else ""), bearer))
-                    if (intent == Proof.RESET) {
-                        if (!result.optBoolean("reset")) throw MaginProblem("unavailable")
-                        null
-                    } else accept(result)
-                } finally {
-                    // OTP session is not an app session. Never persist the access or refresh token.
-                    runCatching { post("/auth/v1/logout?scope=local", JSONObject(), bearer) }
-                }
+                val result = checked(MaginEmailProof.exchange(intent, email, code, password, name, ::post))
+                if (intent == Proof.RESET) {
+                    if (!result.optBoolean("reset")) throw MaginProblem("unavailable")
+                    null
+                } else accept(result)
             }
         }
 

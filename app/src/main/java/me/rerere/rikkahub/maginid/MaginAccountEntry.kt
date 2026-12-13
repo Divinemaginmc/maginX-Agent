@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.maginid
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -74,7 +76,7 @@ fun MaginAccountEntry() {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Text("M", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(30.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -164,7 +166,6 @@ private fun MaginAccountDialog(
             retryAfter = android.os.SystemClock.elapsedRealtime() + 60000L
             code = ""
             sent = true
-            message = R.string.mid_sent
         }
     }
     fun proceed() {
@@ -184,7 +185,7 @@ private fun MaginAccountDialog(
         } else if (!sent) {
             send(intent)
         } else {
-            if (!MaginIdRules.code(code)) { message = R.string.mid_wrong_code; return }
+            if (code.isBlank()) { message = R.string.mid_wrong_code; return }
             submit {
                 val result = client.confirm(intent, email, code, password, name)
                 select(null)
@@ -201,7 +202,8 @@ private fun MaginAccountDialog(
                 modifier = Modifier.widthIn(max = 430.dp).fillMaxWidth()) {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Image(painterResource(R.drawable.maginx_mark), null, Modifier.size(32.dp))
                         Text(stringResource(R.string.mid_title), modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.mid_close)) }
@@ -245,9 +247,8 @@ private fun MaginAccountDialog(
                                 singleLine = true, label = { Text(stringResource(R.string.mid_name)) }, modifier = Modifier.fillMaxWidth())
                         }
                         if (sent) {
-                            OutlinedTextField(value = code, onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(10) },
-                                enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                label = { Text(stringResource(R.string.mid_code)) }, modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.mid_sent), style = MaterialTheme.typography.bodySmall)
+                            SecretField(code, { code = it.take(4097) }, R.string.mid_code, !busy)
                         }
                         if (mode == null || newPassword) {
                             SecretField(password, { password = it.take(200) }, if (newPassword) R.string.mid_new_password else R.string.mid_password, !busy)
