@@ -27,8 +27,9 @@ stage='APK signing'
 stage='APK signature verification'
 "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$out/certificate.txt"
 stage='signing certificate pin'
-actual=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' "$out/certificate.txt")
-[[ ${#actual} == 64 && "$actual" == "${PERF_CERT_SHA256,,}" ]] || { echo '::error::Unexpected test signing identity' >&2; exit 1; }
+# The display format varies between Android build tools. Verify the encoded
+# certificate itself, not a line selected from human-readable output.
+java -cp "$tools/lib/apksigner.jar" "$(dirname "$0")/VerifyPerfSigner.java" "$apk" | tee -a "$out/certificate.txt"
 stage='APK checksum'
 (cd "$out" && sha256sum maginx-Agent-arm64-v8a-perf.apk | tee SHA256SUMS)
 echo "::notice::Pinned signature verified. APK SHA-256: $(cut -d' ' -f1 "$out/SHA256SUMS")"
