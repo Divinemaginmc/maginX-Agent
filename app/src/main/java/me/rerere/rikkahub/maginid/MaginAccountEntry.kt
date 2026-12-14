@@ -33,6 +33,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private fun problem(code: String): Int = when (code) {
+    "other_account" -> R.string.local_other_account
+    "conflict" -> R.string.local_conflict
     "credentials" -> R.string.mid_wrong
     "locked" -> R.string.mid_locked
     "use_signin" -> R.string.mid_sign_in_instead
@@ -203,12 +205,13 @@ private fun MaginAccountForm(
                 if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 if (profile != null || offline) {
                     if (offline) {
+                        BackupStatus()
                         Text(stringResource(R.string.mid_offline))
                         Button(onClick = onRefresh, enabled = !busy) { Text(stringResource(R.string.mid_retry)) }
                     } else if (profile != null) {
                         AccountPersonalization(profile)
                         Text(profile.email)
-                        Text(stringResource(R.string.mx_workspace_status), style = MaterialTheme.typography.bodySmall)
+                        BackupControls(profile, client, busy, ::submit)
                     }
                     if (message != 0) Text(stringResource(message))
                     OutlinedButton(onClick = {

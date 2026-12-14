@@ -35,7 +35,7 @@
     <string name="mx_open_failed">Cannot open this file. Check your media viewer.</string>
     <string name="mx_ask">Ask Magin</string>
     <string name="mx_reply">Reply to Magin</string>
-    <string name="mx_workspace_status">This test build does not lock chats or provider keys to your account yet. Do not share this installation.</string>
+    <string name="mx_workspace_status">Sign-in is optional. This installation can connect to one account. Signing out pauses backup but keeps your local data accessible offline. Use a separate Android user for another account.</string>
     <string name="mx_profile_name">Display name on this device</string>
     <string name="mx_profile_edit">Edit profile</string>
     <string name="mx_profile_error">Could not save your profile. Please try again.</string>

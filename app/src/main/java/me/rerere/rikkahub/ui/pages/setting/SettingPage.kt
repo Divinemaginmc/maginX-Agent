@@ -167,6 +167,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                 me.rerere.rikkahub.ui.components.ui.BackupReminderCard(
                     settings = settings, onClick = { navController.navigate(Screen.Backup) })
                 HubRow(R.string.mx_account, HugeIcons.Lock, Screen.Account)
+                me.rerere.rikkahub.maginid.BackupStatus()
                 HubRow(R.string.mx_usage, HugeIcons.ChartColumn, Screen.Stats)
             }
 

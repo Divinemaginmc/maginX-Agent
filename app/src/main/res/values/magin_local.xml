@@ -1,0 +1,29 @@
+<resources>
+    <string name="local_title">Your chats live on this phone</string>
+    <string name="local_intro">Use Magin X offline or sign in to set up a profile and restore a backup. Nothing is uploaded to account backup until you choose it.</string>
+    <string name="local_warning">Deleting the app can permanently erase anything not backed up.</string>
+    <string name="local_continue">Continue on this phone</string>
+    <string name="local_signin">Sign in or create profile</string>
+    <string name="local_other_account">This phone’s workspace belongs to a different account. Sign in with the original account or use a separate Android user. No data was transferred.</string>
+    <string name="local_backup">Account backup</string>
+    <string name="local_scope">Includes chat text and branches, memories, your personality prompt and selected preferences. Excludes attachments, tool activity, provider credentials and connections. Review private text first: automatic redaction cannot catch every secret. Backups are not end-to-end encrypted.</string>
+    <string name="local_enable">Enable automatic backup</string>
+    <string name="local_pause">Pause backup</string>
+    <string name="local_retry">Sync now</string>
+    <string name="local_off">Saved locally · Backup off</string>
+    <string name="local_wait">Waiting to sync · Saved locally</string>
+    <string name="local_ok">Synced · Server confirmed</string>
+    <string name="local_failed">Backup failed · Will retry</string>
+    <string name="local_conflict">Account backup changed. Review it before syncing. Both versions are safe.</string>
+    <string name="local_limit">Backup failed · Too large for account backup. Use a local export.</string>
+    <string name="local_login">Sync paused · Sign in again</string>
+    <string name="local_found">Backup found · %1$s</string>
+    <string name="local_review">Check for a backup</string>
+    <string name="local_none">No account backup yet</string>
+    <string name="local_restore">Review restore</string>
+    <string name="local_merge">Merge and sync</string>
+    <string name="local_details">Add missing chats and memories. Different versions of the same chat are kept as copies. Deleted items may reappear. This combined library and the chosen preferences will become your new account backup. Future local edits and deletions sync automatically.</string>
+    <string name="local_keep">Keep phone preferences and replace the backed-up preferences</string>
+    <string name="local_apply">Replace local personality and display preferences with the backup</string>
+    <string name="local_confirm">Back up this phone to %1$s? Existing and future local data, including edits and deletions, will sync automatically. You can pause anytime.</string>
+</resources>

@@ -77,6 +77,7 @@ internal class MaginIdClient(context: Context) {
         try {
             // All sign-in methods resolve identity through the same authenticated endpoint.
             val verified = profile(checked(post("/rest/v1/rpc/mx_me", JSONObject().put("p_tok", token))))
+            LocalBackup.bind(app, verified.subject)
             try { vault.save(token) } catch (_: Exception) { throw MaginProblem("storage") }
             AccountAppearanceStore.select(app, verified)
             return verified
@@ -97,6 +98,7 @@ internal class MaginIdClient(context: Context) {
                 vault.clear()
                 null
             } else profile(checked(result))
+            if (account != null) LocalBackup.bind(app, account.subject)
             AccountAppearanceStore.select(app, account)
             account
         }
@@ -104,10 +106,39 @@ internal class MaginIdClient(context: Context) {
 
     suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
         guard.withLock {
+            LocalBackup.pause(app)
             val token = runCatching { vault.read() }.getOrNull()
             vault.clear()
             AccountAppearanceStore.select(app, null)
             token != null && revoke(token)
+        }
+    }
+
+    // Keep the same session through validation, transfer and local commit. Neither a token
+    // nor the payload is persisted in WorkManager input, logs, or a pending upload file.
+    suspend fun backupSession(block: suspend (String, (String, String?) -> JSONObject) -> Unit) =
+        withContext(Dispatchers.IO) {
+            guard.withLock {
+                val token = vault.read() ?: throw MaginProblem("signed_out")
+                val subject = profile(checked(post("/rest/v1/rpc/mx_me", JSONObject().put("p_tok", token)))).subject
+                if (LocalBackup.prefs(app).getString("owner", null) != accountKey(subject)) throw MaginProblem("other_account")
+                block(subject) { base, payload ->
+                    val reply = checked(post("/rest/v1/rpc/mx_local_v1", JSONObject()
+                        .put("p_tok", token).put("p_subject", subject).put("p_base", base)
+                        .put("p_payload", payload ?: JSONObject.NULL)))
+                    check(reply.getString("sub") == subject)
+                    reply
+                }
+            }
+        }
+
+    suspend fun configureBackup(subject: String, enabled: Boolean) = withContext(Dispatchers.IO) {
+        guard.withLock {
+            check(LocalBackup.prefs(app).getString("owner", null) == accountKey(subject))
+            if (!enabled) LocalBackup.pause(app) else {
+                check(vault.read() != null)
+                LocalBackup.enable(app, LocalBackup.prefs(app).getString("base", "").orEmpty())
+            }
         }
     }
 

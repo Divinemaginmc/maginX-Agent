@@ -318,6 +318,7 @@ class RouteActivity : ComponentActivity() {
                     showCloseButton = true,
                 )
                 TTSController()
+                me.rerere.rikkahub.maginid.LocalWelcome()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

@@ -100,6 +100,9 @@ class RikkaHubApp : Application(), SingletonImageLoader.Factory {
         // Restore files and settings before eager Koin singletons or workers can access them.
         try {
             val restored = runBlocking(Dispatchers.IO) {
+                if (java.io.File(noBackupFilesDir, "backup-restore/pending").isDirectory) {
+                    me.rerere.rikkahub.maginid.LocalBackup.pause(this@RikkaHubApp)
+                }
                 BackupManager.applyPendingRestore(this@RikkaHubApp, JsonInstant)
             }
             if (restored) {
@@ -128,6 +131,9 @@ class RikkaHubApp : Application(), SingletonImageLoader.Factory {
             modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
         }
         this.createNotificationChannel()
+        get<AppScope>().launch(Dispatchers.IO) {
+            me.rerere.rikkahub.maginid.LocalBackup.observe(this@RikkaHubApp)
+        }
 
         // Restore any headless conversation IDs that survived a process kill; must run
         // before any cron worker fires so mark/unmark are consistent.
