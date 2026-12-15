@@ -1,6 +1,10 @@
 package me.rerere.rikkahub.reliability
 
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,6 +88,27 @@ class GitHubReleaseCheckerTest {
     }
 
     // --- GitHub release → update-card contract ------------------------------------------
+
+    @Test fun `empty releases endpoint is a normal no-release state not a failed check`() = runBlocking {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(404)
+                    .message("Not Found")
+                    .body("{\"message\":\"Not Found\"}".toResponseBody())
+                    .build()
+            }
+            .build()
+        val checker = GitHubReleaseChecker(client)
+        val result = checker.check()
+
+        assertTrue(result is GitHubReleaseChecker.CheckResult.NoPublishedRelease)
+        val cardInfo = checker.fetchUpdateInfo()
+        assertTrue(cardInfo.releaseUnavailable)
+        assertTrue(cardInfo.downloads.isEmpty())
+    }
 
     @Test fun `release maps onto the update card contract`() {
         val info = GitHubReleaseChecker.Release(

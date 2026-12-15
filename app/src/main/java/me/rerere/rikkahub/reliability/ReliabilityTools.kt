@@ -53,6 +53,13 @@ fun checkAppUpdatesTool(checker: GitHubReleaseChecker): Tool = Tool(
                 put("current", result.current)
                 put("latest", result.latest.tag_name)
             }
+            is GitHubReleaseChecker.CheckResult.NoPublishedRelease -> buildJsonObject {
+                put("update_available", false)
+                put("release_available", false)
+                put("current", result.current)
+                put("message", "No public GitHub release has been published yet.")
+                put("builds_url", "https://github.com/Divinemaginmc/maginX-Agent/actions/workflows/build.yml")
+            }
             is GitHubReleaseChecker.CheckResult.Failed -> buildJsonObject {
                 put("error", "check_failed")
                 put("detail", result.message)

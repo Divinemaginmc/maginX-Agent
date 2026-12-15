@@ -1492,6 +1492,9 @@
   <string name="tts">TTS</string>
   <string name="unpin_chat">Unpin the Chat</string>
   <string name="update_card_check_failed">Check update failed</string>
+  <string name="update_card_no_public_release">No public update has been published yet</string>
+  <string name="update_card_builds_available">You can check the latest signed test build on GitHub.</string>
+  <string name="update_card_view_builds">View builds</string>
   <string name="update_card_close">Close</string>
   <string name="update_card_downloading">Downloading, please check status bar for progress</string>
   <string name="update_card_new_version_found">New version found %s</string>

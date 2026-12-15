@@ -123,7 +123,8 @@ data class UpdateInfo(
     val version: String,
     val publishedAt: String,
     val changelog: String,
-    val downloads: List<UpdateDownload>
+    val downloads: List<UpdateDownload>,
+    val releaseUnavailable: Boolean = false,
 )
 
 /**
