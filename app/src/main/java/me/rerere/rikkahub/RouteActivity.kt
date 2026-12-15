@@ -57,6 +57,8 @@ import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 import me.rerere.rikkahub.data.db.MigrationState
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
+import me.rerere.rikkahub.maginid.MaginAuthCallback
+import me.rerere.rikkahub.maginid.MaginEmailProof
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -232,7 +234,9 @@ class RouteActivity : ComponentActivity() {
             if (backStack.lastOrNull() != destination) backStack.add(destination)
             intent.removeExtra(EXTRA_OPEN_WEBVIEW_CONTENT)
         }
-        val destination = when (intent.action) {
+        val maginCallback = intent.dataString?.takeIf(MaginEmailProof::isCallbackUri)
+        if (maginCallback != null) MaginAuthCallback.publish(maginCallback)
+        val destination = if (maginCallback != null) Screen.Account else when (intent.action) {
             ACTION_TRANSLATE -> Screen.Translator
             Intent.ACTION_SEND -> Screen.ShareHandler(
                 text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(),

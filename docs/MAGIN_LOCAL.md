@@ -1,10 +1,12 @@
-# Magin X Local · Android 219
+# Magin X Local · Android 220
 
 Room and DataStore remain authoritative. No account or network is required at startup. First launch (including the first upgrade to this feature) offers the account page or a local-only path. Signing in by itself never grants upload consent. A device can hold one workspace; its first verified Magin subject is pinned across sign-out. Use another Android user/profile for another account. Signing out pauses backup; it is **not** a device lock or a cloud erase. Protect the phone with a screen lock.
 
 Settings → Account shows status. An opt-in backup contains chat text (including branches), titles, dates, pinned state, memories and current assistant personality, generation and selected appearance preferences. It is not a complete device image. Tool traces, hidden reasoning, files, model configuration, custom headers, API credentials, network settings and other integrations are not serialized. A filter also redacts known key values and common credential patterns in text. Arbitrary private text can still contain secrets. Transport uses HTTPS and a private server table, not end-to-end encryption. Existing manual file/WebDAV/S3 exports are separate and can contain sensitive data. Staged file restores pause automatic account backup.
 
 ## Protocol and recovery
+
+Email confirmation now returns through the verified `rikkahub://maginid/callback` Android deep link instead of the placeholder `localhost:3000` site URL. The app validates the one-time Supabase session against the submitted email, completes the Magin ID action, then locally signs out of that temporary Supabase session. The callback token is held only in memory and is never written to logs or storage. If Android recreates the form while returning from email, re-enter the same email and password to finish. Supabase's redirect allow-list preserves the legacy app redirects and includes the Magin X callback.
 
 The private table stores one current snapshot per subject, separate from web chats. The RPC derives identity from a valid Magin session, checks the requested subject and serializes writers on the account row. The client compares the server's SHA-256 of the actual Base64 gzip payload and save timestamp before marking a generation synced. Retry after a lost response checks the server digest first. WorkManager only holds a work request, never credentials or message data. Connected work retries with backoff and periodically reconciles after process death; the next startup rechecks disk. Limits: 12 MB JSON and 6 MB encoded payload. Oversize fails without truncation or replacement. Backup tracks deletions; this is not version history.
 

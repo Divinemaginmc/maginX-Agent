@@ -39,17 +39,18 @@ internal class MaginIdClient(context: Context) {
     private fun post(path: String, body: JSONObject, proof: String? = null): JSONObject {
         val builder = Request.Builder().url(MAGIN_ORIGIN + path)
             .header("apikey", PUBLIC_KEY).header("Cache-Control", "no-store")
-            .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
         if (proof != null) {
-            require(path == "/rest/v1/rpc/magin_id_verify" || path == "/auth/v1/logout?scope=local")
+            require(path == "/rest/v1/rpc/magin_id_verify" || path == "/auth/v1/logout?scope=local" || path == "/auth/v1/user")
             builder.header("Authorization", "Bearer " + proof)
         }
-        http.newCall(builder.build()).execute().use { response ->
+        val request = if (path == "/auth/v1/user") builder.get().build()
+            else builder.post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+        http.newCall(request).execute().use { response ->
             if (response.code == 429) throw MaginProblem("limited")
-            if (!response.isSuccessful) throw MaginProblem(when (path) {
-                "/auth/v1/verify" -> "proof"
-                "/auth/v1/otp" -> "mail"
-                "/functions/v1/maginx-auth" -> "google"
+            if (!response.isSuccessful) throw MaginProblem(when {
+                path == "/auth/v1/verify" -> "proof"
+                path.startsWith("/auth/v1/otp") -> "mail"
+                path == "/functions/v1/maginx-auth" -> "google"
                 else -> "unavailable"
             })
             val text = response.body?.string().orEmpty()
@@ -150,7 +151,7 @@ internal class MaginIdClient(context: Context) {
     }
 
     suspend fun sendCode(email: String, intent: Proof) = withContext(Dispatchers.IO) {
-        post("/auth/v1/otp", MaginEmailProof.request(email, intent))
+        post(MaginEmailProof.otpPath(intent), MaginEmailProof.request(email, intent))
         Unit
     }
 

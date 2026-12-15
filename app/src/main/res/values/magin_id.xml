@@ -26,7 +26,8 @@
     <string name="mid_offline">Cannot verify this session right now. Reconnect to retry or sign out locally.</string>
     <string name="mid_local">Signed in on this device. Your local chats and provider settings have not moved.</string>
     <string name="mid_local_signout">Signed out locally. Server revocation could not be confirmed.</string>
-    <string name="mid_sent">Check your email. Long-press the verification button and copy its link without opening it. Paste it here, or enter the numeric code if provided. Never share either.</string>
+    <string name="mid_sent">Check your email and tap the verification link. It should return to Magin X automatically. If it does not, return to this screen and paste the full link without sharing it.</string>
+    <string name="mid_callback_received">Email link received. Enter the same email and password you used for this request, then finish verification.</string>
     <string name="mid_wrong">Check your email and password, or use your original sign-in method.</string>
     <string name="mid_locked">Too many attempts. Wait 15 minutes before trying again.</string>
     <string name="mid_limited">Too many requests. Please try later.</string>

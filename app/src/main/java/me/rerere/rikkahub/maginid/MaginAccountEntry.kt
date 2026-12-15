@@ -113,6 +113,23 @@ private fun MaginAccountForm(
     var message by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var retryAfter by remember { mutableLongStateOf(0L) }
+    var callbackProof by remember { mutableStateOf(false) }
+    val pendingCallback by MaginAuthCallback.pending.collectAsState()
+    LaunchedEffect(pendingCallback) {
+        val uri = pendingCallback ?: return@LaunchedEffect
+        val proof = MaginEmailProof.callbackProof(uri)
+        val callbackIntent = proof?.optString("callback_intent")?.let { value ->
+            Proof.values().firstOrNull { it.wire == value }
+        }
+        if (proof != null && callbackIntent != null) {
+            mode = callbackIntent
+            sent = true
+            code = uri
+            callbackProof = true
+            message = R.string.mid_callback_received
+        }
+        MaginAuthCallback.consume(uri)
+    }
 
     fun clearSecrets() {
         password = ""
@@ -122,6 +139,7 @@ private fun MaginAccountForm(
     fun select(next: Proof?) {
         mode = next
         sent = false
+        callbackProof = false
         message = 0
         clearSecrets()
     }
@@ -161,6 +179,7 @@ private fun MaginAccountForm(
             client.sendCode(email, intent)
             retryAfter = android.os.SystemClock.elapsedRealtime() + 60000L
             code = ""
+            callbackProof = false
             sent = true
         }
     }
@@ -181,6 +200,7 @@ private fun MaginAccountForm(
         } else if (!sent) {
             send(intent)
         } else {
+            if (callbackProof && intent == Proof.LINK && password.isBlank()) { message = R.string.mid_wrong; return }
             if (code.isBlank()) { message = R.string.mid_wrong_code; return }
             submit {
                 val result = client.confirm(intent, email, code, password, name)
@@ -234,7 +254,7 @@ private fun MaginAccountForm(
                     }
                     Text(stringResource(subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = email, onValueChange = { email = it.take(256) },
-                        enabled = !busy && !sent && mode != Proof.LINK, singleLine = true,
+                        enabled = !busy && (!sent || callbackProof) && (mode != Proof.LINK || callbackProof), singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         label = { Text(stringResource(R.string.mid_email)) }, modifier = Modifier.fillMaxWidth())
                     if (mode == Proof.REGISTER && !sent) {
@@ -245,7 +265,7 @@ private fun MaginAccountForm(
                         Text(stringResource(R.string.mid_sent), style = MaterialTheme.typography.bodySmall)
                         SecretField(code, { code = it.take(4097) }, R.string.mid_code, !busy)
                     }
-                    if (mode == null || newPassword) {
+                    if (mode == null || newPassword || callbackProof) {
                         SecretField(password, { password = it.take(200) }, if (newPassword) R.string.mid_new_password else R.string.mid_password, !busy)
                         if (newPassword) {
                             SecretField(repeatPassword, { repeatPassword = it.take(200) }, R.string.mid_confirm, !busy)

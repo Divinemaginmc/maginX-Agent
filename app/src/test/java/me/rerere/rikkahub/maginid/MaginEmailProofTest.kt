@@ -29,6 +29,41 @@ class MaginEmailProofTest {
         }
     }
 
+    @Test fun otpLinksReturnToTheInstalledAppWithTheRequestedIntent() {
+        assertEquals("/auth/v1/otp?redirect_to=rikkahub%3A%2F%2Fmaginid%2Fcallback%3Fintent%3Dregister",
+            MaginEmailProof.otpPath(Proof.REGISTER))
+        val callback = "$MAGIN_CALLBACK_URI?intent=register#access_token=a.b.c&token_type=bearer&type=signup"
+        assertTrue(MaginEmailProof.isCallbackUri(callback))
+        assertFalse(MaginEmailProof.isCallbackUri(callback.replace("rikkahub", "https")))
+        assertFalse(MaginEmailProof.isCallbackUri(callback.replace("intent=register", "intent=reset")))
+    }
+
+    @Test fun appCallbackCompletesVerificationWithServerCheckedSessionAndLogsItOut() {
+        val callback = "$MAGIN_CALLBACK_URI?intent=register#access_token=a.b.c&token_type=bearer&type=signup"
+        val paths = mutableListOf<String>()
+        val result = MaginEmailProof.exchange(Proof.REGISTER, email, callback, "strong-password", "Test") { path, body, bearer ->
+            paths.add(path)
+            when (path) {
+                "/auth/v1/user" -> {
+                    assertEquals("a.b.c", bearer)
+                    JSONObject().put("email", email)
+                }
+                "/rest/v1/rpc/magin_id_verify" -> {
+                    assertEquals("a.b.c", bearer)
+                    assertEquals("register", body.getString("p_action"))
+                    JSONObject().put("ok", true)
+                }
+                "/auth/v1/logout?scope=local" -> {
+                    assertEquals("a.b.c", bearer)
+                    JSONObject()
+                }
+                else -> error("Unexpected endpoint: $path")
+            }
+        }
+        assertTrue(result.getBoolean("ok"))
+        assertEquals(listOf("/auth/v1/user", "/rest/v1/rpc/magin_id_verify", "/auth/v1/logout?scope=local"), paths)
+    }
+
     @Test fun resetUsesOnlyVerifiedSessionAndLogsOutLocally() {
         val paths = mutableListOf<String>()
         val result = MaginEmailProof.exchange(Proof.RESET, email, "01234567", "sample-password", "ignored") { path, body, bearer ->
