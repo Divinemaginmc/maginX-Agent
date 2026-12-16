@@ -373,32 +373,37 @@ fun ChatInput(
                             completionProviders = completionProviders, inputFocus = inputFocus,
                             onSendMessage = { sendMessage() }, onFocusChanged = { isFocused = it },
                         )
-                        if (!drafting && !loading) {
-                            ActionIconButton(onClick = onMoreClick) {
-                                Icon(HugeIcons.Add01, stringResource(R.string.more_options))
-                            }
-                        } else if (!asrState.isRecording) {
+                        if (!asrState.isRecording && (drafting || loading)) {
                             SendButton(loading = loading, empty = state.isEmpty(), onClick = { sendMessage() },
                                 onLongClick = { sendMessageWithoutAnswer() })
+                        } else if (!drafting && !loading) {
+                            Spacer(Modifier.size(42.dp))
                         }
                     }
-                    if (drafting) {
-                        Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                ModelReasoningChip(model = effectiveChatModel, assistant = assistant,
-                                    modelListState = modelList, onClick = ::chooseModel,
-                                    onUpdateChatModel = onUpdateChatModel,
-                                    onUpdateModelReasoningLevel = onUpdateModelReasoningLevel)
-                            }
+                    // Keep the model and useful actions visible even before the user starts typing.
+                    // Previously this whole rail appeared only while drafting, leaving the selected
+                    // model and search controls hidden in the empty-chat state.
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            ModelReasoningChip(model = effectiveChatModel, assistant = assistant,
+                                modelListState = modelList, onClick = ::chooseModel,
+                                onUpdateChatModel = onUpdateChatModel,
+                                onUpdateModelReasoningLevel = onUpdateModelReasoningLevel)
+                        }
+                        SearchPickerButton(enableSearch = enableSearch, settings = settings, model = effectiveChatModel,
+                            modifier = Modifier.size(38.dp), onUpdateSearchMode = onUpdateSearchMode,
+                            onUpdateSearchService = onUpdateSearchService)
+                        if (drafting) {
                             ActionIconButton(onClick = { isFullScreen = true }) {
                                 Icon(HugeIcons.Fullscreen, stringResource(R.string.text_area_fullscreen_edit), Modifier.size(18.dp))
                             }
-                            SearchPickerButton(enableSearch = enableSearch, settings = settings, model = effectiveChatModel,
-                                modifier = Modifier.size(38.dp), onUpdateSearchMode = onUpdateSearchMode,
-                                onUpdateSearchService = onUpdateSearchService)
-                            ActionIconButton(onClick = onMoreClick) {
-                                Icon(HugeIcons.Add01, stringResource(R.string.more_options))
-                            }
+                        }
+                        ActionIconButton(onClick = onMoreClick) {
+                            Icon(HugeIcons.Add01, stringResource(R.string.more_options))
                         }
                     }
 
