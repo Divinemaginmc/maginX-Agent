@@ -12,8 +12,9 @@
     <string name="keyless_custom_title">Optional custom provider</string>
     <string name="keyless_custom_model_optional">Model ID (optional)</string>
     <string name="keyless_custom_localhost_note">Use the reachable address of your 9Router server. “localhost” on Android points to the phone, not your computer. Add a model ID now or add models from the provider’s Models tab.</string>
-    <string name="provider_quick_presets">Quick setup · enter your own key in API key</string>
-    <string name="provider_cloudflare_account_hint">Replace ACCOUNT_ID in the URL with your Cloudflare account ID. Put the separate Cloudflare API token in the API key field.</string>
+    <string name="provider_quick_presets">Quick setup · provider keys stay on Magin X Cloud; no key is embedded in this app</string>
+    <string name="provider_cloudflare_account_hint">Uses the server-side Magin X Cloud proxy. Provider keys are stored server-side and never included in this app.</string>
+    <string name="provider_magin_proxy_note">Secure Magin X Cloud proxy · no provider API key is stored on this device.</string>
     <string name="keyless_privacy">This sets the current assistant’s default. When you chat, the provider may receive history and tool results and may log them. Avoid sensitive data.</string>
     <string name="keyless_browse">Browse free models</string>
     <string name="keyless_test_note">Connection test: sends only “Reply with OK.” No tools are run.</string>

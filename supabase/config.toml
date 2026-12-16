@@ -1,0 +1,2 @@
+[functions.maginx-ai-proxy]
+verify_jwt = false

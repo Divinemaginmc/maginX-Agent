@@ -84,6 +84,7 @@ import me.rerere.rikkahub.ui.components.ui.decodeProviderSetting
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.useEditState
+import me.rerere.rikkahub.maginid.MAGIN_AI_PROXY_BASE_URL
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.ImageUtils
@@ -515,25 +516,18 @@ private fun handleImageQRCode(
 }
 
 
-private fun openAiProviderPreset(name: String): ProviderSetting.OpenAI = when (name) {
-    "Cloudflare Workers AI" -> ProviderSetting.OpenAI(
+private fun openAiProviderPreset(name: String): ProviderSetting.OpenAI {
+    val slug = when (name) {
+        "Cloudflare Workers AI" -> "cloudflare"
+        "Pollinations" -> "pollinations"
+        "NVIDIA NIM" -> "nvidia"
+        else -> "groq"
+    }
+    return ProviderSetting.OpenAI(
         name = name,
-        baseUrl = "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
-        includeHistoryReasoning = false,
-    )
-    "Pollinations" -> ProviderSetting.OpenAI(
-        name = name,
-        baseUrl = "https://gen.pollinations.ai/v1",
-        includeHistoryReasoning = false,
-    )
-    "NVIDIA NIM" -> ProviderSetting.OpenAI(
-        name = name,
-        baseUrl = "https://integrate.api.nvidia.com/v1",
-        includeHistoryReasoning = false,
-    )
-    else -> ProviderSetting.OpenAI(
-        name = "Groq",
-        baseUrl = "https://api.groq.com/openai/v1",
+        // Provider credentials are held by the Magin X server proxy, never in this client config.
+        baseUrl = "$MAGIN_AI_PROXY_BASE_URL/$slug/v1",
+        apiKey = "",
         includeHistoryReasoning = false,
     )
 }

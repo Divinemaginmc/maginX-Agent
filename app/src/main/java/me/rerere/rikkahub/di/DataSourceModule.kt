@@ -62,6 +62,7 @@ import me.rerere.rikkahub.data.usage.UsageLedger
 import me.rerere.rikkahub.data.usage.UsageLedgerDatabase
 import me.rerere.rikkahub.data.usage.UsageLedgerDatabaseFactory
 import me.rerere.rikkahub.data.usage.decorateForUsage
+import me.rerere.rikkahub.maginid.MaginAiProxyInstallInterceptor
 
 val dataSourceModule = module {
     single {
@@ -215,6 +216,7 @@ val dataSourceModule = module {
             // the provider's own limit - which answers 429 promptly and visibly - instead of our
             // transport queue.
             .dispatcher(HttpConcurrency.dispatcher())
+            .addInterceptor(MaginAiProxyInstallInterceptor())
             .addInterceptor { chain ->
                 val networkSetting = settingsStore.settingsFlow.value.networkSetting
                 val currentProxySetting = Triple(

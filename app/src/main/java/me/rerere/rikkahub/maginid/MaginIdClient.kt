@@ -27,7 +27,6 @@ internal class MaginIdClient(context: Context) {
     private val vault by lazy { MaginSessionVault(app) }
 
     private companion object {
-        const val PUBLIC_KEY = "sb_publishable_AsnfV4X9pxGyUzEoa8h8yA_pJvjLh4W"
         val guard = Mutex()
         // No app proxy, model-provider auth, logging interceptor, redirects or automatic POST retries.
         val http by lazy {
@@ -38,7 +37,7 @@ internal class MaginIdClient(context: Context) {
 
     private fun post(path: String, body: JSONObject, proof: String? = null): JSONObject {
         val builder = Request.Builder().url(MAGIN_ORIGIN + path)
-            .header("apikey", PUBLIC_KEY).header("Cache-Control", "no-store")
+            .header("apikey", MAGIN_SUPABASE_PUBLISHABLE_KEY).header("Cache-Control", "no-store")
         if (proof != null) {
             require(path == "/rest/v1/rpc/magin_id_verify" || path == "/auth/v1/logout?scope=local" || path == "/auth/v1/user")
             builder.header("Authorization", "Bearer " + proof)

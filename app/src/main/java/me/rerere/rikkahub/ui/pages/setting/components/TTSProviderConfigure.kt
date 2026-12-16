@@ -26,6 +26,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.FormItem
 import me.rerere.rikkahub.ui.components.ui.OutlinedNumberInput
 import me.rerere.rikkahub.ui.components.ui.SelectTextField
+import me.rerere.tts.provider.MaginXVoicePreset
 import me.rerere.tts.provider.TTSProviderSetting
 
 @Composable
@@ -47,6 +48,7 @@ fun TTSProviderConfigure(
         ) {
             SelectTextField(
                 value = when (setting) {
+                    is TTSProviderSetting.MaginXVoice -> "Magin X Voice"
                     is TTSProviderSetting.OpenAI -> "OpenAI"
                     is TTSProviderSetting.Gemini -> "Gemini"
                     is TTSProviderSetting.SystemTTS -> "System TTS"
@@ -65,6 +67,7 @@ fun TTSProviderConfigure(
                 modifier = Modifier.fillMaxWidth(),
                 optionToString = { providerClass ->
                     when (providerClass) {
+                        TTSProviderSetting.MaginXVoice::class -> "Magin X Voice · keyless"
                         TTSProviderSetting.OpenAI::class -> "OpenAI"
                         TTSProviderSetting.Gemini::class -> "Gemini"
                         TTSProviderSetting.SystemTTS::class -> "System TTS"
@@ -82,6 +85,11 @@ fun TTSProviderConfigure(
                 },
                 onOptionSelected = { providerClass ->
                     val newSetting = when (providerClass) {
+                        TTSProviderSetting.MaginXVoice::class -> TTSProviderSetting.MaginXVoice(
+                            id = setting.id,
+                            name = "Magin X Voice",
+                        )
+
                         TTSProviderSetting.OpenAI::class -> TTSProviderSetting.OpenAI(
                             id = setting.id,
                             name = "OpenAI TTS"
@@ -165,6 +173,7 @@ fun TTSProviderConfigure(
 
         // Provider-specific fields
         when (setting) {
+            is TTSProviderSetting.MaginXVoice -> MaginXVoiceConfiguration(setting, onValueChange)
             is TTSProviderSetting.OpenAI -> OpenAITTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.Gemini -> GeminiTTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.MiniMax -> MiniMaxTTSConfiguration(setting, onValueChange)
@@ -178,6 +187,31 @@ fun TTSProviderConfigure(
             is TTSProviderSetting.Step -> StepTTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.Volcengine -> VolcengineTTSConfiguration(setting, onValueChange)
         }
+    }
+}
+
+@Composable
+private fun MaginXVoiceConfiguration(
+    setting: TTSProviderSetting.MaginXVoice,
+    onValueChange: (TTSProviderSetting) -> Unit,
+) {
+    val selected = MaginXVoicePreset.fromId(setting.voicePresetId)
+    FormItem(
+        label = { Text("Voice preset") },
+        description = {
+            Text("${selected.description} · rate ${selected.rate}, pitch ${selected.pitch}. Keyless Edge voice with Polly and offline system fallbacks.")
+        },
+    ) {
+        SelectTextField(
+            value = selected.label,
+            options = MaginXVoicePreset.all,
+            readOnly = true,
+            modifier = Modifier.fillMaxWidth(),
+            optionToString = { it.label },
+            onOptionSelected = { preset ->
+                onValueChange(setting.copy(voicePresetId = preset.id))
+            },
+        )
     }
 }
 

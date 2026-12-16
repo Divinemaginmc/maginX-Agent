@@ -77,7 +77,6 @@ import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
@@ -100,7 +99,6 @@ import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
-import me.rerere.rikkahub.ui.components.ai.SearchMode
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -138,7 +136,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val loadingJob by vm.conversationJob.collectAsStateWithLifecycle()
     val processingStatus by vm.processingStatus.collectAsStateWithLifecycle()
     val currentChatModel by vm.currentChatModel.collectAsStateWithLifecycle()
-    val enableWebSearch by vm.enableWebSearch.collectAsStateWithLifecycle()
     val errors by vm.errors.collectAsStateWithLifecycle()
     // U4 — the sub-agent registry is not collected anywhere in the UI today, so a parent turn that
     // dispatched background work had no live signal at all. Fold it into the status line the chat
@@ -293,7 +290,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     vm = vm,
                     chatListState = chatListState,
                     hazeState = hazeState,
-                    enableWebSearch = enableWebSearch,
                     currentChatModel = currentChatModel,
                     bigScreen = true,
                     errors = errors,
@@ -328,7 +324,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     vm = vm,
                     chatListState = chatListState,
                     hazeState = hazeState,
-                    enableWebSearch = enableWebSearch,
                     currentChatModel = currentChatModel,
                     bigScreen = false,
                     errors = errors,
@@ -395,7 +390,6 @@ private fun ChatPageContent(
     navController: Navigator,
     vm: ChatVM,
     chatListState: LazyListState,
-    enableWebSearch: Boolean,
     currentChatModel: Model?,
     errors: List<ChatError>,
     onDismissError: (Uuid) -> Unit,
@@ -446,44 +440,6 @@ private fun ChatPageContent(
         }.orEmpty()
     }
 
-    // Model and search live on the input bar (model chip, search icon). The handlers stay here.
-    val onUpdateSearchMode: (SearchMode) -> Unit = { mode ->
-        val current = setting.getCurrentAssistant()
-        val model = currentChatModel
-        vm.updateSettings(
-            setting.copy(
-                assistants = setting.assistants.map { assistant ->
-                    if (assistant.id == current.id) {
-                        assistant.copy(enableWebSearch = mode == SearchMode.LOCAL)
-                    } else {
-                        assistant
-                    }
-                },
-                providers = if (model == null) {
-                    setting.providers
-                } else {
-                    setting.providers.map { provider ->
-                        provider.editModel(
-                            model.copy(
-                                tools = if (mode == SearchMode.BUILT_IN) {
-                                    model.tools + BuiltInTools.Search
-                                } else {
-                                    model.tools - BuiltInTools.Search
-                                }
-                            )
-                        )
-                    }
-                },
-            )
-        )
-    }
-    val onUpdateChatModel: (Model) -> Unit = { model ->
-        vm.setConversationChatModel(model)
-    }
-    val onUpdateSearchService: (Int) -> Unit = { index ->
-        vm.updateSettings(setting.copy(searchServiceSelected = index))
-    }
-
     TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
 
     Surface(
@@ -518,7 +474,6 @@ private fun ChatPageContent(
                     inputFocus = inputFocus,
                     currentModel = currentChatModel,
                     onSetup = openSetup,
-                    showDisclaimer = welcome,
                     messageQueue = messageQueue,
                     onRemoveQueuedMessage = vm::removeQueuedMessage,
                     onBeginEditQueuedMessage = vm::beginEditQueuedMessage,
@@ -575,13 +530,6 @@ private fun ChatPageContent(
                             }
                         }
                     } else null,
-                    enableSearch = enableWebSearch,
-                    onUpdateChatModel = onUpdateChatModel,
-                    onUpdateModelReasoningLevel = { model, level ->
-                        vm.setModelReasoningLevel(model, level)
-                    },
-                    onUpdateSearchMode = onUpdateSearchMode,
-                    onUpdateSearchService = onUpdateSearchService,
                     onMoreClick = {
                         showFilesSheet = true
                     },

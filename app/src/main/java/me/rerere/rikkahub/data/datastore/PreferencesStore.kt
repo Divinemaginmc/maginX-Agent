@@ -588,7 +588,7 @@ class SettingsStore(
                     }
                 } ?: emptyList(),
                 selectedTTSProviderId = preferences[SELECTED_TTS_PROVIDER]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
-                    ?: DEFAULT_SYSTEM_TTS_ID,
+                    ?: DEFAULT_MAGINX_TTS_ID,
                 defaultTTSPlaybackSpeed = preferences[DEFAULT_TTS_PLAYBACK_SPEED]?.coerceIn(0.5f, 2.0f) ?: 1.0f,
                 asrProviders = preferences[ASR_PROVIDERS]?.let { raw ->
                     runCatching { JsonInstant.decodeFromString<List<ASRProviderSetting>>(raw) }.getOrElse {
@@ -736,6 +736,12 @@ class SettingsStore(
                 }.toMutableList()
             }
             val newAutoEnabled = it.autoEnabledDefaultSkills + DEFAULT_AUTO_ENABLED_SKILLS
+            val hadMaginXVoice = it.ttsProviders.any { provider -> provider.id == DEFAULT_MAGINX_TTS_ID }
+            val selectedTTSProviderId = if (!hadMaginXVoice && it.selectedTTSProviderId == DEFAULT_SYSTEM_TTS_ID) {
+                DEFAULT_MAGINX_TTS_ID
+            } else {
+                it.selectedTTSProviderId
+            }
             val ttsProviders = it.ttsProviders.ifEmpty { DEFAULT_TTS_PROVIDERS }.toMutableList()
             DEFAULT_TTS_PROVIDERS.forEach { defaultTTSProvider ->
                 if (ttsProviders.none { provider -> provider.id == defaultTTSProvider.id }) {
@@ -746,6 +752,7 @@ class SettingsStore(
                 providers = providers,
                 assistants = assistants,
                 autoEnabledDefaultSkills = newAutoEnabled,
+                selectedTTSProviderId = selectedTTSProviderId,
                 ttsProviders = ttsProviders,
             )
         }
@@ -1493,8 +1500,13 @@ internal val DEFAULT_ASSISTANTS = listOf(
 
 )
 
+val DEFAULT_MAGINX_TTS_ID = Uuid.parse("18d4bf2e-8f3a-4cc1-9d75-5b3cf3d2a706")
 val DEFAULT_SYSTEM_TTS_ID = Uuid.parse("026a01a2-c3a0-4fd5-8075-80e03bdef200")
 private val DEFAULT_TTS_PROVIDERS = listOf(
+    TTSProviderSetting.MaginXVoice(
+        id = DEFAULT_MAGINX_TTS_ID,
+        name = "Magin X Voice",
+    ),
     TTSProviderSetting.SystemTTS(
         id = DEFAULT_SYSTEM_TTS_ID,
         name = "",

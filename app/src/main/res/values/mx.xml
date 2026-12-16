@@ -33,8 +33,8 @@
     <string name="mx_generated">Generated media</string>
     <string name="mx_no_media">Images and videos you generate will appear here.</string>
     <string name="mx_open_failed">Cannot open this file. Check your media viewer.</string>
-    <string name="mx_ask">Ask Magin</string>
-    <string name="mx_reply">Reply to Magin</string>
+    <string name="mx_ask">Ask MaginX</string>
+    <string name="mx_reply">Reply to MaginX</string>
     <string name="mx_workspace_status">Sign-in is optional. This installation can connect to one account. Signing out pauses backup but keeps your local data accessible offline. Use a separate Android user for another account.</string>
     <string name="mx_profile_name">Display name on this device</string>
     <string name="mx_profile_edit">Edit profile</string>

@@ -57,6 +57,16 @@ sealed class TTSProviderSetting {
     }
 
     @Serializable
+    @SerialName("maginx_voice")
+    data class MaginXVoice(
+        override var id: Uuid = Uuid.random(),
+        override var name: String = "Magin X Voice",
+        val voicePresetId: String = "maginx",
+    ) : TTSProviderSetting() {
+        override fun copyProvider(id: Uuid, name: String): TTSProviderSetting = copy(id = id, name = name)
+    }
+
+    @Serializable
     @SerialName("system")
     data class SystemTTS(
         override var id: Uuid = Uuid.random(),
@@ -300,6 +310,7 @@ sealed class TTSProviderSetting {
     companion object {
         val Types by lazy {
             listOf(
+                MaginXVoice::class,
                 OpenAI::class,
                 Gemini::class,
                 SystemTTS::class,
