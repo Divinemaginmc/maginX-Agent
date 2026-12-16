@@ -63,7 +63,9 @@ import me.rerere.rikkahub.data.ai.transformers.onGenerationFinish
 import me.rerere.rikkahub.data.ai.transformers.transforms
 import me.rerere.rikkahub.data.ai.transformers.visualTransforms
 import me.rerere.rikkahub.data.ai.limits.ToolRuntimeLimits
+import me.rerere.rikkahub.data.ai.tools.PROVIDER_MAX_TOOL_COUNT
 import me.rerere.rikkahub.data.ai.tools.ToolExecutionRetryPolicy
+import me.rerere.rikkahub.data.ai.tools.limitProviderTools
 import me.rerere.rikkahub.data.ai.tools.buildMemoryTools
 import me.rerere.rikkahub.data.ai.tools.truncateToolResult
 import me.rerere.rikkahub.data.datastore.NetworkSetting
@@ -785,6 +787,17 @@ class GenerationLoop(
                 }
                 addAll(tools)
             }
+            // Provider-compatible hard stop: OpenAI-compatible APIs (including AI Horde)
+            // reject tool definitions beyond this limit. ChatService progressively catalogs
+            // large MCP inventories first; this final guard also covers memory and other
+            // tool sources without ever sending an invalid request.
+            val toolsForRequest = limitProviderTools(toolsInternal)
+            if (toolsForRequest.size < toolsInternal.size) {
+                Log.w(
+                    TAG,
+                    "generateText: limiting model tool schemas from ${toolsInternal.size} to $PROVIDER_MAX_TOOL_COUNT",
+                )
+            }
 
             // Mixed-state guard: if the last message has tools STILL in Pending (waiting
             // on user approval keyboard) but nothing canResumeExecution, the existing
@@ -870,7 +883,7 @@ class GenerationLoop(
                         providerImpl = providerImpl,
                         stepIndex = stepIndex,
                         provider = provider,
-                        tools = toolsInternal,
+                        tools = toolsForRequest,
                         memories = memories ?: emptyList(),
                         stream = assistant.streamOutput,
                         processingStatus = processingStatus,
@@ -1294,9 +1307,9 @@ class GenerationLoop(
                         // this is the self-diagnosing surface for a server that connects and
                         // lists tools but contributes zero entries to the dispatch list, e.g.
                         // a newly mcp_add-ed server never enabled for this assistant).
-                        val toolDef = toolsInternal.find { toolDef -> toolDef.name == tool.toolName }
+                        val toolDef = toolsForRequest.find { toolDef -> toolDef.name == tool.toolName }
                         if (toolDef == null) {
-                            Log.w(TAG, "tool ${tool.toolName} not found among ${toolsInternal.size} tools available this turn")
+                            Log.w(TAG, "tool ${tool.toolName} not found among ${toolsForRequest.size} tools exposed this turn")
                             executedTools += tool.copy(
                                 output = listOf(
                                     UIMessagePart.Text(
@@ -1304,11 +1317,11 @@ class GenerationLoop(
                                             put("error", JsonPrimitive("tool_not_found"))
                                             put(
                                                 "detail",
-                                                JsonPrimitive("Tool '${tool.toolName}' was called but is not among the tools available this turn."),
+                                                JsonPrimitive("Tool '${tool.toolName}' was called but is not among the tools exposed this turn."),
                                             )
                                             put(
                                                 "tools_available_this_turn",
-                                                JsonPrimitive(toolsInternal.joinToString(", ") { it.name }.take(1500)),
+                                                JsonPrimitive(toolsForRequest.joinToString(", ") { it.name }.take(1500)),
                                             )
                                         })
                                     )

@@ -44,6 +44,7 @@ import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.TextGenerationParams
@@ -85,6 +86,7 @@ import me.rerere.rikkahub.data.ai.ToolSurfaceResolver
 import me.rerere.rikkahub.data.ai.TranslationHandler
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.tools.TOOL_CATALOG_MAX_SUMMARY_CHARS
+import me.rerere.rikkahub.data.ai.tools.shouldAutoCatalogMcp
 import me.rerere.rikkahub.data.ai.tools.ToolActivationState
 import me.rerere.rikkahub.data.ai.tools.ToolCatalog
 import me.rerere.rikkahub.data.ai.tools.ToolCatalogEntry
@@ -201,6 +203,10 @@ private fun Throwable.isContextLimitError(): Boolean {
         "token limit",
         "input is too long",
         "exceeds the model",
+        // AI Horde's anonymous workers reject oversized prompts with HTTP 403 and explain
+        // that the request needs upfront kudos. Treat this as a context overflow so the
+        // existing one-shot compaction recovery can retry with a smaller prompt.
+        "upfront kudos",
         "exceed.*context",
     )
     return generateSequence(this) { it.cause }
@@ -1723,6 +1729,12 @@ class ChatService(
             model.displayName
         }
         val chatOnly = KeylessGateway.chatOnly(resolvedProvider, model)
+        // AI Horde's anonymous workers have a documented 16,384-token ceiling unless the
+        // caller supplies upfront kudos. We cannot safely satisfy that payment requirement;
+        // instead allow its explicit 403 overflow to use the one-shot local compaction retry,
+        // even if general automatic compaction is disabled.
+        val isHordeGateway = (resolvedProvider as? ProviderSetting.OpenAI)
+            ?.let { KeylessGateway.from(it) == KeylessGateway.HORDE } == true
         val useExternalWebSearch = !chatOnly && shouldUseExternalWebSearch(assistant, model)
 
         val generationResult = runCatching {
@@ -2020,13 +2032,16 @@ class ChatService(
                             return
                         }
                     }
-                    if (surfaceAssistant.toolSurfaceMode == ToolSurfaceMode.PROGRESSIVE_CATALOG) {
+                    val shouldCatalogMcp = surfaceAssistant.toolSurfaceMode == ToolSurfaceMode.PROGRESSIVE_CATALOG ||
+                        shouldAutoCatalogMcp(localToolCount = size, mcpToolCount = allMcpTools.size)
+                    if (shouldCatalogMcp) {
                         // T-03 / (1) - progressive tool exposure. MCP schemas are the expensive
                         // part of the surface (one entry per remote tool, all of them opaque to
                         // us), so in this mode they are replaced by a two-tool discovery pair.
-                        // Local/workspace/skill tools stay directly attached: they are the ones
-                        // the model needs on nearly every turn, and keeping them stable is also
-                        // what keeps the prompt prefix cacheable.
+                        // Switch automatically near the provider's 128-tool ceiling as well as
+                        // when the assistant explicitly opts in, so oversized MCP inventories
+                        // remain discoverable rather than producing a rejected request. Local,
+                        // workspace and skill tools remain directly attached where possible.
                         val mcpCatalog = ToolCatalog(
                             entries = allMcpTools.map { (serverId, serverName, tool) ->
                                 ToolCatalogEntry(
@@ -2174,14 +2189,15 @@ class ChatService(
         if (
             allowContextRetry &&
             messageRange == null &&
-            settings.enableAutoCompaction &&
+            (settings.enableAutoCompaction || isHordeGateway) &&
             generationFailure != null &&
             generationFailure.isContextLimitError() &&
             canRetryAfterContextLimit
         ) {
             // Some providers omit context_length metadata or reject requests because their
-            // system/tool schema overhead is larger than the local estimate. Force one
-            // compaction pass and retry the same user turn once before surfacing the provider
+            // system/tool schema overhead is larger than the local estimate. AI Horde additionally
+            // returns this condition as a 403 when anonymous workers require upfront kudos. Force
+            // one compaction pass and retry the same user turn once before surfacing the provider
             // error. The partial-output guard above prevents duplicating an already-streamed
             // assistant response.
             val session = getOrCreateSession(conversationId)
@@ -2194,6 +2210,7 @@ class ChatService(
                     processingStatus = session.processingStatus,
                     force = true,
                     compactEntireContext = true,
+                    allowWhenDisabled = isHordeGateway,
                 )
             }.onFailure {
                 Log.w(TAG, "Context-limit retry compaction failed", it)
@@ -2705,9 +2722,10 @@ class ChatService(
         processingStatus: MutableStateFlow<String?>,
         force: Boolean = false,
         compactEntireContext: Boolean = false,
+        allowWhenDisabled: Boolean = false,
     ): CompactedMessageView {
         var view = loadCompactedMessageView(conversation)
-        if (!settings.enableAutoCompaction) {
+        if (!settings.enableAutoCompaction && !allowWhenDisabled) {
             return if (view.compaction?.isAuto == true) {
                 ContextCompactionView.build(conversation, null)
             } else {

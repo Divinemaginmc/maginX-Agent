@@ -32,7 +32,7 @@ on:
     inputs:
       test_apk:
         type: boolean
-        description: Build optimized ARM64 perf instead of Pure
+        description: Build the optimized ARM64 test APK instead of the Pure production APK
         default: false
 
 permissions:
@@ -52,7 +52,9 @@ jobs:
     # units x arm64-v8a + x86_64) is by far the longest pole, so a warm ccache
     # turns a full native compile into a near-noop.
     env:
-      TEST_APK: ${{ inputs.test_apk || startsWith(github.ref, 'refs/heads/arena/') }}
+      # Keep arena pushes isolated to the test signer, but let a deliberate
+      # workflow_dispatch with test_apk=false build the optimized Pure APK.
+      TEST_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.test_apk || (github.event_name != 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/arena/')) }}
       ANDROID_USE_CCACHE: '1'
       CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:

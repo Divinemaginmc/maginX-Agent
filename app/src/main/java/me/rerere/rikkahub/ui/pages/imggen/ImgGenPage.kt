@@ -250,7 +250,9 @@ private fun ImageGenScreen(
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var showTemplatesSheet by remember { mutableStateOf(false) }
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val templatesSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     LaunchedEffect(error) {
         error?.let { errorMessage ->
@@ -310,6 +312,7 @@ private fun ImageGenScreen(
             referenceImages = referenceImages,
             settings = settings,
             onShowSettings = { showSettingsSheet = true },
+            onShowTemplates = { showTemplatesSheet = true },
             modifier = Modifier
         )
     }
@@ -325,6 +328,13 @@ private fun ImageGenScreen(
             onDismiss = { showSettingsSheet = false }
         )
     }
+    if (showTemplatesSheet) {
+        ImageTemplatesBottomSheet(
+            vm = vm,
+            sheetState = templatesSheetState,
+            onDismiss = { showTemplatesSheet = false },
+        )
+    }
 }
 
 @Composable
@@ -335,6 +345,7 @@ private fun InputBar(
     referenceImages: List<String>,
     settings: Settings,
     onShowSettings: () -> Unit,
+    onShowTemplates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -371,6 +382,12 @@ private fun InputBar(
                 onRemove = vm::removeReferenceImage
             )
         }
+
+        FilterChip(
+            selected = false,
+            onClick = onShowTemplates,
+            label = { Text("AAA prompt templates") },
+        )
 
         OutlinedTextField(
             value = prompt,
@@ -793,6 +810,65 @@ private fun ImageGalleryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ImageTemplatesBottomSheet(
+    vm: ImgGenVM,
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 680.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("AAA image prompt starters", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Replace bracketed details with your idea. “4K look” is a style cue; final resolution depends on your selected image model.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            imagePromptTemplates.forEach { template ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            vm.updatePrompt(template.prompt)
+                            onDismiss()
+                        },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            template.category,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(template.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            template.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

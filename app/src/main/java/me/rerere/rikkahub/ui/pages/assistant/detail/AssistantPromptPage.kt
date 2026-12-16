@@ -26,12 +26,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -177,6 +179,32 @@ private fun AssistantPromptContent(
                             )
                         )
                     }
+                }
+
+                Text("Personality starters", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Tap a voice to replace this assistant's system prompt. You can edit it below.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    personalityPresets.forEach { preset ->
+                        FilterChip(
+                            selected = assistant.systemPrompt == preset.prompt,
+                            onClick = { systemPromptValue.setTextAndPlaceCursorAtEnd(preset.prompt) },
+                            label = { Text(preset.name) },
+                        )
+                    }
+                }
+                personalityPresets.firstOrNull { assistant.systemPrompt == it.prompt }?.let { selected ->
+                    Text(
+                        selected.tagline,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 TextArea(
