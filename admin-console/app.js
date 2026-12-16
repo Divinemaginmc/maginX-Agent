@@ -95,8 +95,9 @@ function renderLogin(message = "") {
   email.focus();
 }
 const sections = [
-  ["overview", "Overview", "◫"], ["users", "Users", "◎"], ["announcements", "Announcements", "◉"],
-  ["admins", "Admin access", "♙"], ["activity", "Audit log", "≋"],
+  ["overview", "Overview", "◫"], ["users", "Users", "◎"], ["announcements", "Broadcast", "◉"],
+  ["brain", "AI Brain", "✧"], ["plugins", "MCP plugins", "⌘"], ["skills", "Skills", "☆"],
+  ["templates", "Image templates", "▧"], ["admins", "Admin access", "♙"], ["activity", "Audit log", "≋"],
 ];
 function renderConsole() {
   app.replaceChildren();
@@ -134,6 +135,10 @@ async function loadTab() {
   if (state.tab === "overview") return showOverview(content);
   if (state.tab === "users") return showUsers(content);
   if (state.tab === "announcements") return showAnnouncements(content);
+  if (state.tab === "brain") return showBrain(content);
+  if (state.tab === "plugins") return showCatalog(content, "plugin");
+  if (state.tab === "skills") return showCatalog(content, "skill");
+  if (state.tab === "templates") return showCatalog(content, "template");
   if (state.tab === "admins") return showAdmins(content);
   return showActivity(content);
 }
@@ -242,6 +247,215 @@ function openComposer(root) {
   });
   shade.addEventListener("click", (event) => { if (event.target === shade) shade.remove(); }); shade.append(dialog); document.body.append(shade); title.focus();
 }
+function labelledField(label, value = "", options = {}) {
+  const wrap = el("div", "editor-field");
+  const caption = el("label", "field-label", label);
+  const control = el(options.multiline ? "textarea" : "input", "field" + (options.multiline ? " textarea" : ""));
+  if (options.multiline) { control.rows = options.rows || 4; }
+  if (options.type) control.type = options.type;
+  if (options.required) control.required = true;
+  if (options.maxLength) control.maxLength = options.maxLength;
+  if (options.placeholder) control.placeholder = options.placeholder;
+  control.value = value ?? "";
+  wrap.append(caption, control);
+  return { wrap, control };
+}
+function labelledSelect(label, value, choices) {
+  const wrap = el("div", "editor-field");
+  wrap.append(el("label", "field-label", label));
+  const control = el("select", "field");
+  choices.forEach(([key, text]) => {
+    const option = el("option", "", text); option.value = key; control.append(option);
+  });
+  control.value = value;
+  wrap.append(control);
+  return { wrap, control };
+}
+function labelledToggle(label, checked, description = "") {
+  const wrap = el("label", "editor-toggle");
+  const box = el("input"); box.type = "checkbox"; box.checked = Boolean(checked);
+  const copy = el("span", ""); copy.append(el("strong", "", label));
+  if (description) copy.append(el("small", "muted", description));
+  wrap.append(box, copy);
+  return { wrap, control: box };
+}
+function editorDialog(kicker, title, subtitle, onSubmit, buildFields) {
+  const shade = el("div", "modal-backdrop");
+  const dialog = el("form", "modal-card editor-modal");
+  dialog.append(el("p", "eyebrow", kicker), el("h2", "", title), el("p", "muted", subtitle));
+  const fields = buildFields(dialog);
+  const actions = el("div", "modal-actions");
+  const cancel = button("Cancel", "btn quiet", () => shade.remove());
+  const submit = el("button", "btn primary", "Save and publish"); submit.type = "submit";
+  actions.append(cancel, submit); dialog.append(actions);
+  dialog.addEventListener("submit", async (event) => {
+    event.preventDefault(); submit.disabled = true; submit.textContent = "Saving…";
+    try { await onSubmit(fields); shade.remove(); }
+    catch (error) { notify(error.message || "Could not save.", true); submit.disabled = false; submit.textContent = "Save and publish"; }
+  });
+  shade.addEventListener("click", (event) => { if (event.target === shade) shade.remove(); });
+  shade.append(dialog); document.body.append(shade);
+  dialog.querySelector("input, textarea, select")?.focus();
+  return shade;
+}
+async function showBrain(root) {
+  const result = await rpc("mx_admin_brain_list");
+  if (!root.isConnected) return;
+  root.replaceChildren();
+  const toolbar = el("div", "list-toolbar");
+  const intro = el("div"); intro.append(el("p", "eyebrow", `SHARED KNOWLEDGE · VERSION ${result.ver ?? "—"}`),
+    el("h2", "", "AI Brain"),
+    el("p", "muted", "Define what MAGIN X should know and how it should react. Entries publish to the shared Brain catalog; keep private user data out."));
+  toolbar.append(intro, button("＋  New Brain entry", "btn primary", () => openBrainEditor())); root.append(toolbar);
+  const grid = el("div", "brain-grid");
+  (result.entries || []).forEach((entry) => {
+    const data = entry.data || {};
+    const card = el("article", `brain-card${entry.enabled ? "" : " archived"}`);
+    const head = el("div", "notice-head");
+    const heading = el("div", "notice-title"); heading.append(el("h3", "", data.name || entry.id), el("span", "pill neutral", entry.kind));
+    head.append(heading, el("span", `pill ${entry.enabled ? "online" : "neutral"}`, entry.enabled ? "Enabled" : "Off"));
+    card.append(head);
+    if (data.knowledge || data.content || data.description) card.append(el("p", "brain-copy", data.knowledge || data.content || data.description));
+    if (data.reaction || data.behavior || data.instruction) {
+      card.append(el("strong", "brain-label", "How it should react"), el("p", "brain-copy", data.reaction || data.behavior || data.instruction));
+    }
+    if (data.triggers) card.append(el("p", "muted", `Triggers: ${Array.isArray(data.triggers) ? data.triggers.join(", ") : data.triggers}`));
+    const actions = el("div", "card-actions");
+    actions.append(button("Edit", "btn small quiet", () => openBrainEditor(entry)));
+    actions.append(button("Delete", "btn small danger-outline", async () => {
+      if (!confirm(`Delete “${data.name || entry.id}” from the shared AI Brain?`)) return;
+      try { await rpc("mx_admin_brain_delete", { p_id: entry.id }); notify("Brain entry deleted."); await loadTab(); }
+      catch (error) { notify(error.message, true); }
+    }));
+    card.append(actions); grid.append(card);
+  });
+  if (!result.entries?.length) grid.append(el("div", "empty-state panel", "No shared Brain entries yet. Add knowledge, response guidance, and optional triggers to shape how the assistant behaves."));
+  root.append(grid);
+}
+function openBrainEditor(entry = null) {
+  const data = entry?.data || {};
+  const id = labelledField("Stable ID · lowercase, numbers, - or _", entry?.id || "", { required: true, maxLength: 64, placeholder: "e.g. product-support" });
+  const kind = labelledSelect("Entry type", entry?.kind || "lore", [["lore", "Knowledge / lore"], ["rule", "Response rule"], ["person", "Person"], ["group", "Group"]]);
+  const name = labelledField("Title", data.name || "", { required: true, maxLength: 180, placeholder: "What should the AI know?" });
+  const knowledge = labelledField("What the AI should know", data.knowledge || data.content || data.description || "", { multiline: true, rows: 5, maxLength: 12000, placeholder: "Facts, context, definitions, or domain knowledge…" });
+  const reaction = labelledField("How the AI should react", data.reaction || data.behavior || data.instruction || "", { multiline: true, rows: 4, maxLength: 8000, placeholder: "Tone, boundaries, steps, or response rules…" });
+  const triggers = labelledField("Optional triggers (comma-separated)", Array.isArray(data.triggers) ? data.triggers.join(", ") : data.triggers || "", { placeholder: "billing, refund, account" });
+  const enabled = labelledToggle("Enabled in shared Brain", entry?.enabled ?? true);
+  const sort = labelledField("Sort order", String(entry?.sort ?? 100), { type: "number" });
+  editorDialog("SHARED AI BEHAVIOR", entry ? "Edit Brain entry" : "Create Brain entry",
+    "Keep the guidance clear and factual. Changes publish to the shared Brain version.", async () => {
+      const stableId = id.control.value.trim().toLowerCase();
+      const old = data;
+      const nextData = { ...old, name: name.control.value.trim(), knowledge: knowledge.control.value.trim(), reaction: reaction.control.value.trim(),
+        triggers: triggers.control.value.split(",").map((part) => part.trim()).filter(Boolean) };
+      const saved = await rpc("mx_admin_brain_put", { p_id: stableId, p_kind: kind.control.value, p_data: nextData,
+        p_enabled: enabled.control.checked, p_sort: Number.parseInt(sort.control.value, 10) || 100 });
+      notify(`Brain entry published (version ${saved.ver ?? "updated"}).`); await loadTab();
+    }, (dialog) => { [id.wrap, kind.wrap, name.wrap, knowledge.wrap, reaction.wrap, triggers.wrap, enabled.wrap, sort.wrap].forEach((node) => dialog.append(node)); return {}; });
+}
+function slugFromName(name) {
+  return name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+}
+async function showCatalog(root, kind) {
+  const result = await rpc("mx_admin_catalog_list", { p_kind: kind });
+  if (!root.isConnected) return;
+  root.replaceChildren();
+  const label = { plugin: "MCP plugins", skill: "Skills", template: "Image templates" }[kind];
+  const blurb = {
+    plugin: "Publish a remote MCP connector to the shared catalog. Never paste a real API key here; use per-install placeholders.",
+    skill: "Create reusable agent instructions. Enabled shared skills are available to compatible installs after their next catalog sync.",
+    template: "Publish reusable image prompt starters for connected MAGIN X installs.",
+  }[kind];
+  const toolbar = el("div", "list-toolbar"); const copy = el("div");
+  copy.append(el("p", "eyebrow", `GLOBAL CATALOG · VERSION ${result.ver ?? "—"}`), el("h2", "", label), el("p", "muted", blurb));
+  toolbar.append(copy, button("＋  Create from scratch", "btn primary", () => openCatalogEditor(kind))); root.append(toolbar);
+  const tabs = el("div", "catalog-tabs");
+  [["plugin", "MCP plugins"], ["skill", "Skills"], ["template", "Image templates"]].forEach(([key, text]) => {
+    tabs.append(button(text, `btn small${key === kind ? " primary" : " quiet"}`, () => { state.tab = key === "plugin" ? "plugins" : key === "skill" ? "skills" : "templates"; renderConsole(); }));
+  });
+  root.append(tabs);
+  const items = el("div", "catalog-grid");
+  (result.items || []).forEach((item) => {
+    const data = item.data || {}; const card = el("article", `catalog-card${item.enabled ? "" : " archived"}`);
+    const head = el("div", "notice-head"); const h = el("div", "notice-title"); h.append(el("h3", "", data.name || item.id), el("span", "pill neutral", item.id));
+    head.append(h, el("span", `pill ${item.enabled ? "online" : "neutral"}`, item.enabled ? "Published" : "Hidden")); card.append(head);
+    if (data.description) card.append(el("p", "muted", data.description));
+    if (kind === "plugin") {
+      card.append(el("p", "catalog-meta", `${data.transport || "streamable-http"} · ${data.url || "No endpoint"}`));
+      if (data.auto_install_all) card.append(el("span", "pill online", "Auto-install enabled"));
+    } else if (kind === "skill") {
+      card.append(el("p", "catalog-meta", `${data.category || "General"} · ${data.default_on ? "Default on" : "Optional"}`));
+      if (data.instruction) card.append(el("p", "catalog-copy", data.instruction));
+    } else if (data.prompt) card.append(el("p", "catalog-copy", data.prompt));
+    const actions = el("div", "card-actions");
+    actions.append(button("Edit", "btn small quiet", () => openCatalogEditor(kind, item)));
+    actions.append(button(item.enabled ? "Unpublish" : "Republish", "btn small quiet", async () => {
+      try { await rpc("mx_admin_catalog_put", { p_kind: kind, p_id: item.id, p_data: data, p_enabled: !item.enabled, p_sort: item.sort }); notify(`${label} status updated.`); await loadTab(); }
+      catch (error) { notify(error.message, true); }
+    }));
+    actions.append(button("Delete", "btn small danger-outline", async () => {
+      if (!confirm(`Remove “${data.name || item.id}” from the global ${label.toLowerCase()} catalog?`)) return;
+      try { await rpc("mx_admin_catalog_delete", { p_kind: kind, p_id: item.id }); notify("Catalog item removed."); await loadTab(); }
+      catch (error) { notify(error.message, true); }
+    }));
+    card.append(actions); items.append(card);
+  });
+  if (!result.items?.length) items.append(el("div", "empty-state panel", `No ${label.toLowerCase()} published yet. Create the first one from scratch.`));
+  root.append(items);
+}
+function openCatalogEditor(kind, item = null) {
+  const data = item?.data || {};
+  const labels = { plugin: "MCP plugin", skill: "Skill", template: "Image template" };
+  const id = labelledField("Stable ID · lowercase, numbers, - or _", item?.id || "", { required: true, maxLength: 48, placeholder: "e.g. docs-helper" });
+  const name = labelledField("Name", data.name || "", { required: true, maxLength: 100, placeholder: `New ${labels[kind].toLowerCase()}` });
+  name.control.addEventListener("input", () => { if (!item) id.control.value = slugFromName(name.control.value); });
+  const description = labelledField("Short description", data.description || "", { multiline: true, rows: 2, maxLength: 700 });
+  const enabled = labelledToggle("Publish in global catalog", item?.enabled ?? true);
+  const fields = [id.wrap, name.wrap, description.wrap];
+  let dataControls = {};
+  if (kind === "plugin") {
+    const url = labelledField("MCP endpoint URL (HTTPS)", data.url || "", { required: true, placeholder: "https://mcp.example.com/mcp" });
+    const transport = labelledSelect("Transport", data.transport || "streamable-http", [["streamable-http", "Streamable HTTP"], ["sse", "Server-Sent Events"]]);
+    const headers = labelledField("Header placeholders (JSON object)", JSON.stringify(data.headers || {}, null, 2), { multiline: true, rows: 3, placeholder: '{"Authorization":"Bearer {api_key}"}' });
+    const settings = labelledField("Per-user settings (JSON array)", JSON.stringify(data.settings || [], null, 2), { multiline: true, rows: 4, placeholder: '[{"key":"api_key","label":"API key","secret":true,"required":true}]' });
+    const autoInstall = labelledToggle("Auto-install for connected agents", data.auto_install_all ?? true,
+      "Enabled by default. Compatible agents apply this plugin on their next shared-catalog sync.");
+    fields.push(url.wrap, transport.wrap, headers.wrap, settings.wrap, autoInstall.wrap);
+    dataControls = { url: url.control, transport: transport.control, headers: headers.control, settings: settings.control, autoInstall: autoInstall.control };
+  } else if (kind === "skill") {
+    const category = labelledField("Category", data.category || "General", { maxLength: 60 });
+    const instruction = labelledField("Skill instructions", data.instruction || "", { multiline: true, rows: 8, required: true, maxLength: 20000, placeholder: "Describe the skill's purpose, trigger, workflow, constraints, and expected output…" });
+    const triggers = labelledField("Trigger phrases (one per line)", Array.isArray(data.triggers) ? data.triggers.join("\n") : data.triggers || "", { multiline: true, rows: 3, maxLength: 1000 });
+    const defaultOn = labelledToggle("Enable by default on connected agents", data.default_on ?? true,
+      "Agents that support shared skills will seed this skill during catalog sync.");
+    fields.push(category.wrap, instruction.wrap, triggers.wrap, defaultOn.wrap);
+    dataControls = { category: category.control, instruction: instruction.control, triggers: triggers.control, defaultOn: defaultOn.control };
+  } else {
+    const category = labelledField("Style category", data.category || "Cinematic", { maxLength: 60 });
+    const prompt = labelledField("Image prompt", data.prompt || "", { multiline: true, rows: 7, required: true, maxLength: 12000, placeholder: "Describe the image style, composition, and quality…" });
+    fields.push(category.wrap, prompt.wrap); dataControls = { category: category.control, prompt: prompt.control };
+  }
+  fields.push(enabled.wrap);
+  editorDialog("GLOBAL CATALOG", item ? `Edit ${labels[kind]}` : `Create ${labels[kind]} from scratch`,
+    kind === "plugin" ? "Use placeholders for secrets. The shared catalog never stores user API keys." : "Changes bump the shared catalog version for connected agents.",
+    async () => {
+      const stableId = id.control.value.trim().toLowerCase();
+      const next = { ...data, name: name.control.value.trim(), description: description.control.value.trim() };
+      if (kind === "plugin") {
+        try { next.headers = JSON.parse(dataControls.headers.value || "{}"); next.settings = JSON.parse(dataControls.settings.value || "[]"); }
+        catch { throw new Error("Headers must be a JSON object and settings must be a JSON array."); }
+        if (!next.headers || Array.isArray(next.headers) || typeof next.headers !== "object" || !Array.isArray(next.settings)) throw new Error("Check the headers/settings JSON shapes.");
+        Object.assign(next, { url: dataControls.url.value.trim(), transport: dataControls.transport.value, auto_install_all: dataControls.autoInstall.checked });
+      } else if (kind === "skill") {
+        Object.assign(next, { category: dataControls.category.value.trim() || "General", instruction: dataControls.instruction.value.trim(),
+          triggers: dataControls.triggers.value.split("\n").map((v) => v.trim()).filter(Boolean), default_on: dataControls.defaultOn.checked });
+      } else Object.assign(next, { category: dataControls.category.value.trim() || "Cinematic", prompt: dataControls.prompt.value.trim() });
+      const saved = await rpc("mx_admin_catalog_put", { p_kind: kind, p_id: stableId, p_data: next,
+        p_enabled: enabled.control.checked, p_sort: item?.sort ?? 100 });
+      notify(`${labels[kind]} published (catalog version ${saved.ver ?? "updated"}).`); await loadTab();
+    }, (dialog) => { fields.forEach((node) => dialog.append(node)); return {}; });
+}
+
 async function showAdmins(root) {
   const result = await rpc("mx_admin_admins");
   if (!root.isConnected) return;

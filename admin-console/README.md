@@ -1,6 +1,6 @@
 # Magin X Admin Console
 
-A static, standalone console for the Magin ID backend. It uses the Supabase publishable key only; every operator RPC validates the Magin session and allowlist on the server.
+A static, standalone owner console for the Magin ID backend. It uses the Supabase publishable key only; every operator RPC validates the Magin session and allowlist on the server. The Brain editor stores shared knowledge/response guidance, while MCP plugins, skills, and image prompts publish to the versioned global catalog. Browser code never uses the legacy project-wide owner key.
 
 ## Local preview
 
