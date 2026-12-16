@@ -616,7 +616,7 @@ private fun ProviderItem(
         colors = CardDefaults.cardColors(
             containerColor = if (provider.enabled) {
                 CustomColors.listItemColors.containerColor
-            } else MaterialTheme.colorScheme.errorContainer,
+            } else MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
         Row(
@@ -702,7 +702,9 @@ private fun buildProviderSections(
     query: String,
 ): List<ProviderSection> {
     val visible = if (query.isBlank()) {
-        providers
+        // Keep the first-run screen focused on providers that can actually be used.
+        // Empty, disabled presets remain discoverable through search or the add flow.
+        providers.filterNot { it.builtIn && !it.enabled && it.models.isEmpty() }
     } else {
         providers.filter { it.name.contains(query, ignoreCase = true) }
     }

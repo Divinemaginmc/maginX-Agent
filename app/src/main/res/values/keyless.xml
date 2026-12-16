@@ -1,7 +1,7 @@
 <resources>
-    <string name="keyless_title">Keyless models</string>
-    <string name="keyless_summary">GrexLabs and Kilo free tiers · optional custom gateway</string>
-    <string name="keyless_choose">Choose</string>
+    <string name="keyless_title">Free AI · ready to chat</string>
+    <string name="keyless_summary">Kilo free model is preselected · usage limits apply</string>
+    <string name="keyless_choose">Models</string>
     <string name="keyless_no_key">No API key needed for anonymous chat. Leave this field empty.</string>
     <string name="keyless_wrong_kilo">Use https://ai-gateway.kilo.ai/api/v1 or choose Kilo in Keyless models.</string>
     <string name="keyless_pollinations">Pollinations requires a key for generation. For Kilo, use Providers → Keyless models.</string>

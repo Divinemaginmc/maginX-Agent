@@ -1,0 +1,5 @@
+<resources>
+    <string name="keyless_title">免费 AI · 即刻开始聊天</string>
+    <string name="keyless_summary">已预选 Kilo 免费模型 · 可能受使用限额影响</string>
+    <string name="keyless_choose">模型</string>
+</resources>

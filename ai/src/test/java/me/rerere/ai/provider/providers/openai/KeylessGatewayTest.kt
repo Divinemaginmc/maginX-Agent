@@ -11,10 +11,16 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.uuid.Uuid
 import org.junit.Assert.*
 import org.junit.Test
 
 class KeylessGatewayTest {
+    @Test fun starterIdsAreStableForPersistedAssistantDefaults() {
+        assertEquals(Uuid.parse("e610933d-1296-4d99-9430-36dcde0c5324"), KeylessGateway.KILO.starter().id)
+        assertEquals(Uuid.parse("bf544a8b-e843-442b-a423-618d76b5fb2a"), KeylessGateway.GREXLABS.starter().id)
+    }
+
     @Test fun kiloCatalogFiltersPaidAndNonChatModels() {
         val rows = Json.parseToJsonElement("""[
             {"id":"paid"}, {"id":"mixed:free","pricing":{"completion":"0.01"}},

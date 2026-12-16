@@ -8,6 +8,7 @@ import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import okhttp3.Request
+import kotlin.uuid.Uuid
 
 /** OpenAI-compatible gateways with an anonymous, keyless chat tier. */
 enum class KeylessGateway(val title: String, val endpoint: String) {
@@ -19,10 +20,12 @@ enum class KeylessGateway(val title: String, val endpoint: String) {
     /** Stable aliases remain selectable even when a gateway's rotating catalog omits them. */
     fun starter(): Model = when (this) {
         KILO -> Model(
+            id = Uuid.parse("e610933d-1296-4d99-9430-36dcde0c5324"),
             modelId = "kilo-auto/free", displayName = "Kilo Auto Free",
             abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"),
         )
         GREXLABS -> Model(
+            id = Uuid.parse("bf544a8b-e843-442b-a423-618d76b5fb2a"),
             modelId = "auto:free", displayName = "GrexLabs Auto Free",
             abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"),
         )

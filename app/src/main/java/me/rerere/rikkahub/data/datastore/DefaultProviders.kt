@@ -13,6 +13,7 @@ import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import kotlin.uuid.Uuid
@@ -23,6 +24,19 @@ val DEFAULT_GROK_PROVIDER_ID = Uuid.parse("8f3e1d20-4b6a-4c9e-a1f2-9d5c7e0b3a44"
 val DEFAULT_GEMINI_OAUTH_PROVIDER_ID = Uuid.parse("2b6c1f84-73ad-4e35-b0c7-1a9e4d5f8c21")
 
 val DEFAULT_PROVIDERS = listOf(
+    // Magin X Free AI is the zero-setup default: anonymous Kilo free-tier routing, no
+    // provider key stored on device. Free-tier availability/rate limits are upstream-owned.
+    ProviderSetting.OpenAI(
+        id = Uuid.parse("c32dbf53-e468-42a8-8ecf-055c4a392a6a"),
+        name = "Magin X Free AI",
+        baseUrl = KeylessGateway.KILO.endpoint,
+        apiKey = "",
+        enabled = true,
+        builtIn = true,
+        includeHistoryReasoning = false,
+        models = listOf(KeylessGateway.KILO.starter()),
+        shortDescription = { Text("Free keyless chat · limits may apply") },
+    ),
     ProviderSetting.AICore(
         // On-device provider sits at the top of the list so the agent's primary surface for
         // privacy-conscious / offline use is the first thing users see.
@@ -72,12 +86,9 @@ val DEFAULT_PROVIDERS = listOf(
             Text("On-device - llama.cpp")
         },
     ),
-    // All built-in providers ship DISABLED by default. New installs start with zero
-    // network-egress paths so a freshly-installed app can never make an LLM call (or
-    // bill any account) until the user explicitly enables a provider AND adds an API
-    // key. Existing users keep their per-provider enabled state — PreferencesStore's
-    // merge only re-copies builtIn/description/shortDescription back from defaults,
-    // not enabled (same pattern as the AICore default-off comment above).
+    // Paid/keyed provider presets remain disabled by default. The sole remote default
+    // above is the explicitly keyless free-tier route; existing users keep their own
+    // per-provider enabled state when built-ins are merged.
     ProviderSetting.OpenAI(
         id = Uuid.parse("a8d2d463-e8c0-41f2-b89e-f5eb8e716cce"),
         name = "RikkaHub",
