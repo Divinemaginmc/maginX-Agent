@@ -58,7 +58,11 @@ class ModelRouter(
         .asSequence()
         .filter { (_, id) -> id !in exclude && !isInCooldown(id) }
         .mapNotNull { (index, id) -> findModel(id)?.takeIf(isUsable)?.let { Candidate(index, id, it) } }
-        .sortedWith(compareBy<Candidate<T>> { latencyEwmaMs[it.id] ?: Long.MAX_VALUE }.thenBy { it.index })
+        .sortedWith { first, second ->
+            val latencyOrder = (latencyEwmaMs[first.id] ?: Long.MAX_VALUE)
+                .compareTo(latencyEwmaMs[second.id] ?: Long.MAX_VALUE)
+            if (latencyOrder != 0) latencyOrder else first.index.compareTo(second.index)
+        }
         .firstOrNull()
         ?.model
 
