@@ -105,12 +105,20 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     val notice = LocalToaster.current
     val context = LocalContext.current
     if (showKeyless) {
-        KeylessDialog(onDismiss = { showKeyless = false }) { gateway, model ->
-            vm.updateSettings { it.useKeyless(gateway, model) }
-            showKeyless = false
-            searchQuery = ""
-            notice.show(context.getString(R.string.keyless_saved, model.displayName), type = ToastType.Success)
-        }
+        KeylessDialog(
+            onDismiss = { showKeyless = false },
+            onUse = { gateway, model ->
+                vm.updateSettings { it.useKeyless(gateway, model) }
+                showKeyless = false
+                searchQuery = ""
+                notice.show(context.getString(R.string.keyless_saved, model.displayName), type = ToastType.Success)
+            },
+            onAddCustom = { provider ->
+                vm.updateSettings { it.copy(providers = listOf(provider) + it.providers) }
+                showKeyless = false
+                navController.navigate(Screen.SettingProviderDetail(providerId = provider.id.toString()))
+            },
+        )
     }
     // 预配置服务商按 国模/国际/本地 分组展示（见 ProviderCategories），用户自建的归「其他」。
     // 「已启用」单独置顶成一组，不与品类混排；组内顺序沿用服务商列表里的既有顺序。
@@ -507,6 +515,29 @@ private fun handleImageQRCode(
 }
 
 
+private fun openAiProviderPreset(name: String): ProviderSetting.OpenAI = when (name) {
+    "Cloudflare Workers AI" -> ProviderSetting.OpenAI(
+        name = name,
+        baseUrl = "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
+        includeHistoryReasoning = false,
+    )
+    "Pollinations" -> ProviderSetting.OpenAI(
+        name = name,
+        baseUrl = "https://gen.pollinations.ai/v1",
+        includeHistoryReasoning = false,
+    )
+    "NVIDIA NIM" -> ProviderSetting.OpenAI(
+        name = name,
+        baseUrl = "https://integrate.api.nvidia.com/v1",
+        includeHistoryReasoning = false,
+    )
+    else -> ProviderSetting.OpenAI(
+        name = "Groq",
+        baseUrl = "https://api.groq.com/openai/v1",
+        includeHistoryReasoning = false,
+    )
+}
+
 @Composable
 private fun AddButton(onKeyless: () -> Unit, onAdd: (ProviderSetting) -> Unit) {
     val dialogState = useEditState<ProviderSetting> {
@@ -535,9 +566,20 @@ private fun AddButton(onKeyless: () -> Unit, onAdd: (ProviderSetting) -> Unit) {
                 }
             },
             text = {
-                dialogState.currentState?.let {
-                    ProviderConfigure(it, Modifier.verticalScroll(rememberScrollState())) { newState ->
-                        dialogState.currentState = newState
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.provider_quick_presets), style = MaterialTheme.typography.titleSmall)
+                    listOf("Cloudflare Workers AI", "Pollinations", "NVIDIA NIM", "Groq").forEach { preset ->
+                        OutlinedButton(
+                            onClick = { dialogState.currentState = openAiProviderPreset(preset) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(preset) }
+                    }
+                    if (dialogState.currentState is ProviderSetting.OpenAI &&
+                        (dialogState.currentState as ProviderSetting.OpenAI).name == "Cloudflare Workers AI") {
+                        Text(stringResource(R.string.provider_cloudflare_account_hint), style = MaterialTheme.typography.bodySmall)
+                    }
+                    dialogState.currentState?.let {
+                        ProviderConfigure(it) { newState -> dialogState.currentState = newState }
                     }
                 }
             },

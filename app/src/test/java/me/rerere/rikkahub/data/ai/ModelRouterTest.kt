@@ -96,6 +96,34 @@ class ModelRouterTest {
     }
 
     @Test
+    fun `measured faster candidate beats configured order and cooldown still wins`() {
+        val router = ModelRouter(nowMs = { 0L })
+        val a = Uuid.random()
+        val b = Uuid.random()
+        val models = mapOf(a to FakeModel(a), b to FakeModel(b))
+        router.recordSuccess(a, 2_000)
+        router.recordSuccess(b, 400)
+        assertEquals(b, router.nextRouteCandidate(
+            favorites = listOf(a, b), findModel = { models[it] },
+            isUsable = { it.usable }, exclude = emptySet(),
+        )?.id)
+        router.putCooldown(b)
+        assertEquals(a, router.nextRouteCandidate(
+            favorites = listOf(b, a), findModel = { models[it] },
+            isUsable = { it.usable }, exclude = emptySet(),
+        )?.id)
+    }
+
+    @Test
+    fun `latency observations use a smoothed estimate`() {
+        val router = ModelRouter(nowMs = { 0L })
+        val id = Uuid.random()
+        router.recordSuccess(id, 1_000)
+        router.recordSuccess(id, 5_000)
+        assertEquals(2_000L, router.estimatedLatencyMs(id))
+    }
+
+    @Test
     fun `skips excluded models`() {
         var t = 0L
         val router = ModelRouter(nowMs = { t })

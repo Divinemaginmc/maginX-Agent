@@ -787,8 +787,8 @@ class GenerationLoop(
                 }
                 addAll(tools)
             }
-            // Provider-compatible hard stop: OpenAI-compatible APIs (including AI Horde)
-            // reject tool definitions beyond this limit. ChatService progressively catalogs
+            // Provider-compatible hard stop: OpenAI-compatible APIs reject tool definitions
+            // beyond this limit. ChatService progressively catalogs
             // large MCP inventories first; this final guard also covers memory and other
             // tool sources without ever sending an invalid request.
             val toolsForRequest = limitProviderTools(toolsInternal)

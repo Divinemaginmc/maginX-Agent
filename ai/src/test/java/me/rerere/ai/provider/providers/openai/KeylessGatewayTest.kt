@@ -15,7 +15,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeylessGatewayTest {
-    @Test fun catalogFiltersPaidAndNonChatModels() {
+    @Test fun kiloCatalogFiltersPaidAndNonChatModels() {
         val rows = Json.parseToJsonElement("""[
             {"id":"paid"}, {"id":"mixed:free","pricing":{"completion":"0.01"}},
             {"id":"demo:free","supported_parameters":["tools"]}, {"id":"demo:free"},
@@ -28,7 +28,16 @@ class KeylessGatewayTest {
         assertTrue(ModelAbility.TOOL in result.last().abilities)
         val explicit = Json.parseToJsonElement("""[{"id":"kilo-auto/free","supported_parameters":[]}]""").jsonArray
         assertFalse(ModelAbility.TOOL in KeylessGateway.KILO.catalog(explicit).single().abilities)
-        assertNull(KeylessGateway.HORDE.starter())
+    }
+
+    @Test fun grexlabsCatalogOnlyKeepsKeylessFreeModels() {
+        val rows = Json.parseToJsonElement("""[
+            {"id":"paid-model"}, {"id":"provider/model:free"},
+            {"id":"image:free","architecture":{"output_modalities":["image"]}},
+            {"id":"auto:free"}
+        ]""").jsonArray
+        assertEquals(listOf("provider/model:free", "auto:free"),
+            KeylessGateway.GREXLABS.catalog(rows).map { it.modelId })
     }
 
     @Test fun noBlankBearerOrLostCustomHeader() {
@@ -56,7 +65,7 @@ class KeylessGatewayTest {
             val api = OpenAIProvider(client)
             val setting = gateway.provider()
             val model = api.listModels(setting).single()
-            assertEquals(if (gateway == KeylessGateway.KILO) "kilo-auto/free" else "worker", model.modelId)
+            assertEquals(gateway.starter().modelId, model.modelId)
             val result = api.generateText(setting, listOf(UIMessage.user("Hello")), TextGenerationParams(model))
             assertEquals("OK", result.message.toText())
             assertEquals(listOf("/models", "/chat/completions").map { gateway.endpoint + it }, calls.map { it.url.toString() })

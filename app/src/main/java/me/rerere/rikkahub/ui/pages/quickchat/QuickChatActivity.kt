@@ -101,6 +101,12 @@ class QuickChatActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // This is a true overlay above the current app, not a modal dialog: keep the underlying
+        // screen visible and interactive-looking instead of allowing a theme/OEM dim-behind flag
+        // to wash it out around the panel.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setDimAmount(0f)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         noSystemTransition()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

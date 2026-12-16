@@ -115,6 +115,8 @@ private const val LAST_CONVERSATION_KEY = "lastConversationId"
 
 /** Full panel height, as a fraction of the available screen height. */
 private const val PANEL_HEIGHT_FRACTION = 0.72f
+/** Keep a brand-new empty panel compact; conversation history gets the full reading height. */
+private const val EMPTY_PANEL_HEIGHT_FRACTION = 0.58f
 
 /** The ball sits this far down the panel — half-way, so the panel unfolds evenly around it. */
 private const val BALL_ANCHOR_FRACTION = 0.50f
@@ -479,7 +481,7 @@ fun QuickChatPanel(
             .imePadding(),
     ) {
         val density = LocalDensity.current
-        val fullHeight = maxHeight * PANEL_HEIGHT_FRACTION
+        val fullHeight = maxHeight * if (messages.isEmpty()) EMPTY_PANEL_HEIGHT_FRACTION else PANEL_HEIGHT_FRACTION
         val minHeight = fullHeight * PANEL_MIN_HEIGHT_FRACTION
         // Place the panel so the ball lands at BALL_ANCHOR_FRACTION of its height:
         // top = ballY - anchor * height, and we need top + height <= maxHeight.
@@ -634,22 +636,10 @@ fun QuickChatPanel(
                 ) {
                     if (messages.isEmpty()) {
                         item {
-                            if (capsuleChrome) {
-                                CapsuleEmptyState(
-                                    onTakeover = { submit(screenPrompt, closeAfterSend = true) },
-                                    style = panelStyle,
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.quick_chat_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 24.dp),
-                                )
-                            }
+                            QuickChatEmptyState(
+                                onTakeover = { submit(screenPrompt, closeAfterSend = true) },
+                                style = panelStyle,
+                            )
                         }
                     }
                     items(messages, key = { it.id.toString() }) { message ->
@@ -1001,9 +991,9 @@ private fun SegmentChip(label: String) {
 
 // ---- Capsule chrome (locked to FloatingBallStyle.CAPSULE) ------------------------------------
 
-/** Empty history for the capsule panel: short copy + one takeover chip as the obvious first action. */
+/** Empty history: keep the first screen compact and make screen takeover an explicit action. */
 @Composable
-private fun CapsuleEmptyState(
+private fun QuickChatEmptyState(
     onTakeover: () -> Unit,
     style: QuickChatPanelStyle,
 ) {
@@ -1022,8 +1012,8 @@ private fun CapsuleEmptyState(
         )
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = style.button,
-            border = BorderStroke(1.dp, style.hairline),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
             modifier = Modifier.clickable(onClick = onTakeover),
         ) {
             Row(
@@ -1034,12 +1024,12 @@ private fun CapsuleEmptyState(
                     imageVector = HugeIcons.LookTop,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
                     text = stringResource(R.string.quick_chat_look_screen),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }

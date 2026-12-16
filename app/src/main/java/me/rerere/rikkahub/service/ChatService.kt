@@ -44,6 +44,7 @@ import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
+import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.provider.ProviderManager
@@ -189,6 +190,15 @@ private const val MIN_AUTOMATIC_TAIL_BUDGET_TOKENS = 512
  */
 private const val STREAMING_PERSIST_INTERVAL_MS = 500L
 
+private fun Throwable.isRateLimitFailure(): Boolean =
+    generateSequence(this) { it.cause }
+        .take(8)
+        .any { cause ->
+            val text = (cause.message.orEmpty() + " " + cause.toString()).lowercase()
+            listOf("429", "rate limit", "rate_limit", "too many requests", "quota exceeded", "resource exhausted")
+                .any(text::contains)
+        }
+
 private fun Throwable.isContextLimitError(): Boolean {
     val markers = listOf(
         "context length",
@@ -203,10 +213,6 @@ private fun Throwable.isContextLimitError(): Boolean {
         "token limit",
         "input is too long",
         "exceeds the model",
-        // AI Horde's anonymous workers reject oversized prompts with HTTP 403 and explain
-        // that the request needs upfront kudos. Treat this as a context overflow so the
-        // existing one-shot compaction recovery can retry with a smaller prompt.
-        "upfront kudos",
         "exceed.*context",
     )
     return generateSequence(this) { it.cause }
@@ -1684,6 +1690,9 @@ class ChatService(
         // (routed) model continues from the partial assistant text left by the
         // failed generation, instead of starting over.
         continuationFromPartial: Boolean = false,
+        // Auto keeps the same ranked candidate pool across retries, including enabled
+        // models that were not explicitly favorited.
+        routeModelIds: List<Uuid>? = null,
     ) {
         // A generation is one "turn" for read_window_tree's snapshot: within it a re-read can be
         // answered with "unchanged" or a delta, but a diff never spans two turns — so a model
@@ -1700,10 +1709,31 @@ class ChatService(
             conversationAssistantId = initialConversation.assistantId,
             currentAssistantId = settings.assistantId,
         ).assistant
-        val model = resolveGenerationModel(settings, initialConversation, overrideModelId)
+        val requestedModel = resolveGenerationModel(settings, initialConversation, overrideModelId)
             ?: throw IllegalStateException(
                 "No chat model selected. Pick one in Settings → Default models, or send /model in Telegram."
             )
+        val routedModelIds = routeModelIds ?: if (requestedModel.id == DEFAULT_AUTO_MODEL_ID) {
+            (settings.favoriteModels + settings.providers.asSequence()
+                .filter { it.enabled }
+                .flatMap { it.models.asSequence() }
+                .filter { it.type == ModelType.CHAT && it.id != DEFAULT_AUTO_MODEL_ID }
+                .map { it.id }
+                .toList()).distinct()
+        } else null
+        val model = if (requestedModel.id == DEFAULT_AUTO_MODEL_ID) {
+            modelRouter.nextRouteCandidate(
+                favorites = routedModelIds.orEmpty(),
+                findModel = { id -> settings.findModelById(id) },
+                isUsable = { candidate ->
+                    candidate.id != DEFAULT_AUTO_MODEL_ID && candidate.type == ModelType.CHAT &&
+                        candidate.findProvider(settings.providers)?.enabled == true
+                },
+                exclude = setOf(DEFAULT_AUTO_MODEL_ID),
+            ) ?: throw IllegalStateException(
+                "Auto has no available models. Enable a provider and add or favorite a chat model in Settings → Providers."
+            )
+        } else requestedModel
         // Defence against an upstream-Settings bug where disabling all providers can leave
         // the assistant's chatModelId pointing at a model whose provider has enabled=false:
         // the model lookup walks every provider regardless of state, so without this gate
@@ -1729,14 +1759,9 @@ class ChatService(
             model.displayName
         }
         val chatOnly = KeylessGateway.chatOnly(resolvedProvider, model)
-        // AI Horde's anonymous workers have a documented 16,384-token ceiling unless the
-        // caller supplies upfront kudos. We cannot safely satisfy that payment requirement;
-        // instead allow its explicit 403 overflow to use the one-shot local compaction retry,
-        // even if general automatic compaction is disabled.
-        val isHordeGateway = (resolvedProvider as? ProviderSetting.OpenAI)
-            ?.let { KeylessGateway.from(it) == KeylessGateway.HORDE } == true
         val useExternalWebSearch = !chatOnly && shouldUseExternalWebSearch(assistant, model)
 
+        val generationStartedAt = SystemClock.elapsedRealtime()
         val generationResult = runCatching {
             // reset suggestions
             updateConversation(conversationId, initialConversation.copy(chatSuggestions = emptyList()))
@@ -2175,6 +2200,9 @@ class ChatService(
         }
 
         val generationFailure = generationResult.exceptionOrNull()
+        if (generationFailure == null) {
+            modelRouter.recordSuccess(model.id, SystemClock.elapsedRealtime() - generationStartedAt)
+        }
         // Screen-automation experience memory: whatever the agent just did to an app is written
         // to that app's cold-memory playbook here, by the host — the model never has to remember
         // to do it. Best-effort and no-op unless cold memory is configured.
@@ -2189,17 +2217,15 @@ class ChatService(
         if (
             allowContextRetry &&
             messageRange == null &&
-            (settings.enableAutoCompaction || isHordeGateway) &&
+            settings.enableAutoCompaction &&
             generationFailure != null &&
             generationFailure.isContextLimitError() &&
             canRetryAfterContextLimit
         ) {
             // Some providers omit context_length metadata or reject requests because their
-            // system/tool schema overhead is larger than the local estimate. AI Horde additionally
-            // returns this condition as a 403 when anonymous workers require upfront kudos. Force
-            // one compaction pass and retry the same user turn once before surfacing the provider
-            // error. The partial-output guard above prevents duplicating an already-streamed
-            // assistant response.
+            // system/tool schema overhead is larger than the local estimate. Force one compaction
+            // pass and retry the same user turn once before surfacing the provider error. The
+            // partial-output guard above prevents duplicating an already-streamed assistant response.
             val session = getOrCreateSession(conversationId)
             val forcedView = runCatching {
                 prepareMessagesForGeneration(
@@ -2210,7 +2236,7 @@ class ChatService(
                     processingStatus = session.processingStatus,
                     force = true,
                     compactEntireContext = true,
-                    allowWhenDisabled = isHordeGateway,
+                    allowWhenDisabled = false,
                 )
             }.onFailure {
                 Log.w(TAG, "Context-limit retry compaction failed", it)
@@ -2250,18 +2276,23 @@ class ChatService(
             generationFailure != null &&
             generationFailure !is CancellationException
         ) {
+            val cooldownMs = if (generationFailure.isRateLimitFailure()) {
+                ModelRouter.RATE_LIMIT_COOLDOWN_MS
+            } else {
+                ModelRouter.DEFAULT_COOLDOWN_MS
+            }
+            modelRouter.putCooldown(model.id, cooldownMs)
             val routeExclude = routeAttempts + model.id
             val routedModel = modelRouter.nextRouteCandidate(
-                favorites = settings.favoriteModels,
+                favorites = routedModelIds ?: settings.favoriteModels,
                 findModel = { id -> settings.findModelById(id) },
                 isUsable = { m ->
-                    m.id != DEFAULT_AUTO_MODEL_ID &&
+                    m.id != DEFAULT_AUTO_MODEL_ID && m.type == ModelType.CHAT &&
                         m.findProvider(settings.providers)?.enabled == true
                 },
                 exclude = routeExclude,
             )
             if (routedModel != null) {
-                modelRouter.putCooldown(model.id)
                 Log.i(
                     TAG,
                     "handleMessageComplete: routing from '${model.displayName}' to " +
@@ -2286,6 +2317,7 @@ class ChatService(
                     overrideModelId = routedModel.id,
                     routeAttempts = routeExclude,
                     continuationFromPartial = needsContinuation,
+                    routeModelIds = routedModelIds,
                 )
                 return
             }

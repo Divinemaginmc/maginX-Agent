@@ -12,6 +12,7 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -72,6 +73,18 @@ fun SettingPermissionsPage() {
     }
 
     val grouped = rows.groupBy { it.group }
+    val actionableRows = rows.filter { it.grant != GrantAction.None }
+    val missingActionable = actionableRows.firstOrNull { it.status == Status.DENIED }
+    val setupProgress = actionableRows.count { it.status != Status.DENIED }
+    val continueSetup = {
+        when (val action = missingActionable?.grant) {
+            is GrantAction.Runtime -> runtimeRequester.launch(action.permission)
+            is GrantAction.SystemSettings -> context.startActivity(
+                action.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            GrantAction.None, null -> Unit
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -93,6 +106,28 @@ fun SettingPermissionsPage() {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            CardGroup(title = { Text(stringResource(R.string.setting_permissions_setup_title)) }) {
+                item(
+                    headlineContent = {
+                        Text(stringResource(
+                            R.string.setting_permissions_setup_progress,
+                            setupProgress,
+                            actionableRows.size,
+                        ))
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.setting_permissions_setup_desc))
+                    },
+                    trailingContent = {
+                        TextButton(onClick = continueSetup, enabled = missingActionable != null) {
+                            Text(stringResource(
+                                if (missingActionable == null) R.string.setting_permissions_setup_done
+                                else R.string.setting_permissions_setup_continue
+                            ))
+                        }
+                    },
+                )
+            }
             Group.values().forEach { group ->
                 val rowsForGroup = grouped[group] ?: return@forEach
                 if (rowsForGroup.isEmpty()) return@forEach

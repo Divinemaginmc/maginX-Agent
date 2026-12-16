@@ -9,22 +9,23 @@ import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import okhttp3.Request
 
-/** Public chat endpoints, not aliases for the providers' websites or their paid tiers. */
+/** OpenAI-compatible gateways with an anonymous, keyless chat tier. */
 enum class KeylessGateway(val title: String, val endpoint: String) {
     KILO("Kilo Gateway", "https://ai-gateway.kilo.ai/api/v1"),
-    HORDE("AI Horde", "https://oai.aihorde.net/v1");
+    GREXLABS("GrexLabs", "https://api.grexlabs.in/v1");
 
     fun provider() = ProviderSetting.OpenAI(name = title, baseUrl = endpoint, includeHistoryReasoning = false)
 
-    // Kilo documents this server-routed alias separately from its rotating model catalog.
-    fun starter(): Model? = when (this) {
-        // Kilo's buildAutoModelCatalogEntry advertises `tools` on this virtual route.
-        // Individual free models still depend on their own supported_parameters.
+    /** Stable aliases remain selectable even when a gateway's rotating catalog omits them. */
+    fun starter(): Model = when (this) {
         KILO -> Model(
             modelId = "kilo-auto/free", displayName = "Kilo Auto Free",
             abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"),
         )
-        HORDE -> null // Only online chat workers advertised by /models.
+        GREXLABS -> Model(
+            modelId = "auto:free", displayName = "GrexLabs Auto Free",
+            abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"),
+        )
     }
 
     internal fun catalog(data: JsonArray): List<Model> {
@@ -32,25 +33,29 @@ enum class KeylessGateway(val title: String, val endpoint: String) {
             val obj = row as? JsonObject ?: return@mapNotNull null
             val id = (obj["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
                 ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            if (this == KILO && id != "kilo-auto/free" && id != "openrouter/free" &&
-                !id.endsWith(":free") && !id.endsWith("-free")) return@mapNotNull null
+            val isFree = when (this) {
+                KILO -> id == "kilo-auto/free" || id == "openrouter/free" ||
+                    id.endsWith(":free") || id.endsWith("-free")
+                GREXLABS -> id == "auto:free" || id.endsWith(":free")
+            }
+            if (!isFree) return@mapNotNull null
             val architecture = obj["architecture"] as? JsonObject
             val outputs = architecture?.get("output_modalities") as? JsonArray
             if (outputs != null && JsonPrimitive("text") !in outputs) return@mapNotNull null
             val model = openRouterModelFromJson(obj) ?: return@mapNotNull null
             if (model.type != ModelType.CHAT) return@mapNotNull null
-            if (this == KILO && listOfNotNull(model.pricePromptPerToken, model.priceCompletionPerToken).any { it != 0.0 }) {
+            if (listOfNotNull(model.pricePromptPerToken, model.priceCompletionPerToken).any { it != 0.0 }) {
                 return@mapNotNull null
             }
-            if (this == KILO && id == "kilo-auto/free" && obj["supported_parameters"] == null) {
+            if (id == starter().modelId && obj["supported_parameters"] == null) {
                 model.copy(abilities = listOf(ModelAbility.TOOL), supportedParameters = listOf("tools"))
             } else model
         }
-        return (models + listOfNotNull(starter())).distinctBy { it.modelId }
+        return (models + starter()).distinctBy { it.modelId }
     }
 
     companion object {
-        /** Also covers pre-update starter rows. Don't silently grant tools to a saved model. */
+        /** Keep anonymous-tier tool restrictions scoped to the exact preset endpoints. */
         fun chatOnly(provider: ProviderSetting, model: Model): Boolean =
             provider is ProviderSetting.OpenAI && from(provider) != null && ModelAbility.TOOL !in model.abilities
 
@@ -62,8 +67,8 @@ enum class KeylessGateway(val title: String, val endpoint: String) {
     }
 }
 
-// Both gateways support omitted Authorization (Horde maps it to its anonymous identity).
-// Keep explicit custom headers intact for other OpenAI-compatible providers.
+// Both endpoints accept anonymous requests. Keep explicit custom headers intact for other
+// OpenAI-compatible providers.
 internal fun Request.Builder.optionalBearer(key: String) = apply {
     if (key.isNotBlank()) addHeader("Authorization", "Bearer $key")
 }

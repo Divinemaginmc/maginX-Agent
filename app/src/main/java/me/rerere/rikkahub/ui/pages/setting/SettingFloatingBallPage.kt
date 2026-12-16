@@ -254,6 +254,34 @@ fun SettingFloatingBallPage(vm: SettingVM = koinViewModel()) {
                             )
                         },
                     )
+                    // The round ball is a fixed-size touch target; the capsule sizes to its content.
+                    if (settings.floatingBallStyle == FloatingBallStyle.ORIGINAL) {
+                        item(
+                            headlineContent = {
+                                Text(stringResource(R.string.setting_floating_ball_size_title))
+                            },
+                            supportingContent = {
+                                Column {
+                                    Text(stringResource(R.string.setting_floating_ball_size_desc))
+                                    SettingSlider(
+                                        value = settings.floatingBallSizeDp.toFloat(),
+                                        onValueChange = { value ->
+                                            vm.updateSettings { it.copy(floatingBallSizeDp = value.roundToInt()) }
+                                        },
+                                        valueRange = 44f..76f,
+                                        title = stringResource(R.string.setting_floating_ball_size_title),
+                                        valueLabel = { "${it.roundToInt()} dp" },
+                                        parseInput = { parseIntInRange(it, 44f..76f) },
+                                        snap = { snapToInt(it, 44f..76f) },
+                                        rangeHint = "44–76 dp",
+                                    )
+                                }
+                            },
+                            trailingContent = {
+                                Text("${settings.floatingBallSizeDp} dp")
+                            },
+                        )
+                    }
                     // The capsule always tucks into its handle (half a capsule would show a cut-off
                     // sliver of text), so the choice only exists for the round ball.
                     if (settings.floatingBallStyle == FloatingBallStyle.ORIGINAL) {

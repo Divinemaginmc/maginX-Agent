@@ -16,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -79,8 +80,17 @@ internal fun KeylessEntry(open: () -> Unit) {
 }
 
 @Composable
-internal fun KeylessDialog(onDismiss: () -> Unit, onUse: (KeylessGateway, Model) -> Unit) {
+internal fun KeylessDialog(
+    onDismiss: () -> Unit,
+    onUse: (KeylessGateway, Model) -> Unit,
+    onAddCustom: (ProviderSetting.OpenAI) -> Unit,
+) {
     var gateway by remember { mutableStateOf(KeylessGateway.KILO) }
+    var showCustom by remember { mutableStateOf(false) }
+    var customName by remember { mutableStateOf("9Router") }
+    var customUrl by remember { mutableStateOf("") }
+    var customKey by remember { mutableStateOf("") }
+    var customModel by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.keyless_title)) },
@@ -92,14 +102,54 @@ internal fun KeylessDialog(onDismiss: () -> Unit, onUse: (KeylessGateway, Model)
                             label = { Text(option.title) })
                     }
                 }
-                Text(stringResource(if (gateway == KeylessGateway.KILO) R.string.keyless_kilo else R.string.keyless_horde))
+                Text(stringResource(if (gateway == KeylessGateway.KILO) R.string.keyless_kilo else R.string.keyless_grexlabs))
                 Text(stringResource(R.string.keyless_privacy), style = MaterialTheme.typography.bodySmall)
                 // Replacing the gateway cancels any pending catalog request or test.
                 key(gateway) { GatewayPicker(gateway) { onUse(gateway, it) } }
+                HorizontalDivider()
+                Text(stringResource(R.string.keyless_custom_9router), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { showCustom = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.keyless_custom_action))
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+    if (showCustom) {
+        AlertDialog(
+            onDismissRequest = { showCustom = false },
+            title = { Text(stringResource(R.string.keyless_custom_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = customName, onValueChange = { customName = it },
+                        label = { Text(stringResource(R.string.setting_provider_page_name)) }, singleLine = true)
+                    OutlinedTextField(value = customUrl, onValueChange = { customUrl = it.trim() },
+                        label = { Text(stringResource(R.string.setting_provider_page_api_base_url)) },
+                        placeholder = { Text("https://your-9router-host:20128/v1") }, singleLine = true)
+                    OutlinedTextField(value = customKey, onValueChange = { customKey = it },
+                        label = { Text(stringResource(R.string.setting_provider_page_api_key)) },
+                        visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = customModel, onValueChange = { customModel = it.trim() },
+                        label = { Text(stringResource(R.string.keyless_custom_model_optional)) }, singleLine = true)
+                    Text(stringResource(R.string.keyless_custom_localhost_note), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val models = customModel.trim().takeIf { it.isNotBlank() }?.let { id ->
+                        listOf(Model(modelId = id, displayName = id))
+                    }.orEmpty()
+                    onAddCustom(ProviderSetting.OpenAI(
+                        name = customName.trim().ifBlank { "Custom provider" },
+                        baseUrl = customUrl.trim(), apiKey = customKey.trim(), models = models,
+                    ))
+                }, enabled = customUrl.trim().startsWith("https://") || customUrl.trim().startsWith("http://")) {
+                    Text(stringResource(R.string.setting_provider_page_add))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showCustom = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 }
 
 @Composable
