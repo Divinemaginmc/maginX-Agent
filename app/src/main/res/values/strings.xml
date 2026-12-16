@@ -3262,6 +3262,11 @@ HARDLINE protections still apply: rm -rf /, mkfs, shutdown / reboot, dd to block
   <string name="floating_ball_capsule_hide">Hide to edge</string>
   <string name="chat_interject_unavailable">Generation already finished — send it as a normal message</string>
   <string name="chat_interjection_label">Interjection</string>
+  <string name="setting_model_page_auto_routing_title">Smart Auto routing</string>
+  <string name="setting_model_page_auto_routing_empty">Not ready · no enabled chat models</string>
+  <string name="setting_model_page_auto_routing_ready">Ready · %1$d eligible chat models</string>
+  <string name="setting_model_page_auto_routing_desc">Auto prefers the fastest measured model and temporarily skips failed or rate-limited models. Enable a provider and add models to make Auto available.</string>
+  <string name="setting_model_page_auto_routing_setup">Set up</string>
   <string name="setting_floating_ball_size_title">Ball size</string>
   <string name="setting_floating_ball_size_desc">Set the round ball diameter. Changes apply to the floating ball immediately.</string>
   <string name="setting_permissions_setup_title">Set up permissions</string>
