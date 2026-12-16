@@ -266,7 +266,6 @@ fun ChatInput(
     // Keep the text field in one stable slot. No measuring or reparenting as focus changes.
     val cleanLayout = settings.displaySetting.cleanLayout
     val useGlass = if (cleanLayout) settings.displaySetting.cleanLayoutGlass else settings.displaySetting.enableBlurEffect
-    val containerShape = RoundedCornerShape(30.dp)
     val darkTheme = LocalDarkMode.current
     val cleanOpacity = if (cleanLayout) settings.displaySetting.cleanLayoutBottomOpacity else 1f
     val colors = MaterialTheme.colorScheme
@@ -298,127 +297,131 @@ fun ChatInput(
                 onFinishEdit = onFinishEditQueuedMessage,
                 onResume = onResumeMessageQueue,
             )
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (useGlass) {
-                            Modifier.hazeGlass(
-                                input = HazeInput.Sources(hazeState),
-                                style = rikkaGlassStyle(
-                                    containerShape,
-                                    blurRadius = 12.dp,
-                                    depth = 0.4f,
-                                    tintStrength = cleanOpacity,
-                                ),
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
-                shape = containerShape,
-                tonalElevation = 0.dp,
-                color = if (useGlass) Color.Transparent else cardColor,
-                shadowElevation = if (useGlass || cleanLayout) 0.dp else 3.dp,
-                border = if (useGlass) null else BorderStroke(1.dp, outline),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Column(
-                    modifier = if (cleanLayout) {
-                        // Vertical inset is the user's call (DisplaySetting.cleanLayoutBottomPadding,
-                        // 0..24dp). It only grows the card; the field and the buttons keep their place.
-                        Modifier.padding(
-                            horizontal = 14.dp,
-                            vertical = settings.displaySetting.cleanLayoutBottomPadding
-                                .coerceIn(CleanInputPaddingMinDp, CleanInputPaddingMaxDp).dp,
-                        )
-                    } else {
-                        Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    },
-                    verticalArrangement = Arrangement.spacedBy(if (cleanLayout) 6.dp else 2.dp)
-                ) {
-                    if (voiceState.phase != VoicePhase.Off) {
-                        VoiceModeRow(
-                            state = voiceState,
-                            onStop = onStopVoiceMode,
-                            onRetry = { onStartVoiceMode?.invoke() },
-                        )
-                        androidx.compose.material3.HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
-                    }
-                    if (state.messageContent.isNotEmpty()) {
-                        MediaFileInputRow(state = state)
-                    }
+                if (voiceState.phase != VoicePhase.Off) {
+                    VoiceModeRow(
+                        state = voiceState,
+                        onStop = onStopVoiceMode,
+                        onRetry = { onStartVoiceMode?.invoke() },
+                    )
+                }
+                if (state.messageContent.isNotEmpty()) {
+                    MediaFileInputRow(state = state)
+                }
 
-                    // Focus only changes the outline. Keep the IME and cursor in the same slot
-                    // as text wraps, dictation starts, or the action row becomes visible.
-                    val drafting = !state.isEmpty() || state.isEditing()
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (!loading && !voiceState.isActive && !asrState.isRecording && onStartVoiceMode != null) {
-                            Surface(onClick = onStartVoiceMode, shape = CircleShape, color = Color(0xFF1763EA),
-                                contentColor = Color.White, modifier = Modifier.size(40.dp)) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(HugeIcons.Voice, stringResource(R.string.maginx_voice), Modifier.size(21.dp))
+                // Keep the selected model and search mode discoverable without making the
+                // text-entry surface twice as tall. Auto remains a real model choice here.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        ModelReasoningChip(
+                            model = effectiveChatModel,
+                            assistant = assistant,
+                            modelListState = modelList,
+                            onClick = ::chooseModel,
+                            onUpdateChatModel = onUpdateChatModel,
+                            onUpdateModelReasoningLevel = onUpdateModelReasoningLevel,
+                        )
+                    }
+                    SearchPickerButton(
+                        enableSearch = enableSearch,
+                        settings = settings,
+                        model = effectiveChatModel,
+                        modifier = Modifier.size(38.dp),
+                        onUpdateSearchMode = onUpdateSearchMode,
+                        onUpdateSearchService = onUpdateSearchService,
+                    )
+                    if (!state.isEmpty() || state.isEditing()) {
+                        ActionIconButton(onClick = { isFullScreen = true }) {
+                            Icon(HugeIcons.Fullscreen, stringResource(R.string.text_area_fullscreen_edit), Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (useGlass) {
+                                Modifier.hazeGlass(
+                                    input = HazeInput.Sources(hazeState),
+                                    style = rikkaGlassStyle(
+                                        RoundedCornerShape(32.dp),
+                                        blurRadius = 12.dp,
+                                        depth = 0.4f,
+                                        tintStrength = cleanOpacity,
+                                    ),
+                                )
+                            } else Modifier
+                        ),
+                    shape = RoundedCornerShape(32.dp),
+                    tonalElevation = 0.dp,
+                    color = if (useGlass) Color.Transparent else cardColor,
+                    shadowElevation = if (useGlass || cleanLayout) 0.dp else 3.dp,
+                    border = if (useGlass) null else BorderStroke(1.dp, outline),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        ActionIconButton(onClick = onMoreClick) {
+                            Icon(HugeIcons.Add01, stringResource(R.string.more_options), Modifier.size(23.dp))
+                        }
+                        TextInputRow(
+                            modifier = Modifier.weight(1f),
+                            state = state,
+                            newChat = newChat,
+                            completionProviders = completionProviders,
+                            inputFocus = inputFocus,
+                            onSendMessage = { sendMessage() },
+                            onFocusChanged = { isFocused = it },
+                        )
+                        if (asrState.isRecording || (!voiceState.isActive && !loading)) {
+                            if (asrState.isAvailable || asrState.isRecording) {
+                                AsrButton(state = asrState, onClick = onAsrClick)
+                            } else {
+                                ActionIconButton(onClick = { nav.navigate(Screen.SettingSpeech) }) {
+                                    Icon(HugeIcons.Mic01, stringResource(R.string.maginx_voice), Modifier.size(21.dp))
                                 }
                             }
                         }
-                        if (asrState.isRecording || (!voiceState.isActive && !loading)) {
-                            if (asrState.isAvailable || asrState.isRecording) AsrButton(state = asrState, onClick = onAsrClick)
-                            else ActionIconButton(onClick = { nav.navigate(Screen.SettingSpeech) }) {
-                                Icon(HugeIcons.Mic01, stringResource(R.string.maginx_voice), Modifier.size(21.dp))
+                        if (!asrState.isRecording && (!state.isEmpty() || state.isEditing() || loading)) {
+                            SendButton(
+                                loading = loading,
+                                empty = state.isEmpty(),
+                                onClick = { sendMessage() },
+                                onLongClick = { sendMessageWithoutAnswer() },
+                            )
+                        } else if (!loading && !voiceState.isActive && onStartVoiceMode != null) {
+                            Surface(
+                                onClick = onStartVoiceMode,
+                                shape = CircleShape,
+                                color = Color(0xFF1763EA),
+                                contentColor = Color.White,
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(HugeIcons.Voice, stringResource(R.string.maginx_voice), Modifier.size(22.dp))
+                                }
                             }
                         }
-                        TextInputRow(
-                            modifier = Modifier.weight(1f), state = state, newChat = newChat,
-                            completionProviders = completionProviders, inputFocus = inputFocus,
-                            onSendMessage = { sendMessage() }, onFocusChanged = { isFocused = it },
-                        )
-                        if (!asrState.isRecording && (drafting || loading)) {
-                            SendButton(loading = loading, empty = state.isEmpty(), onClick = { sendMessage() },
-                                onLongClick = { sendMessageWithoutAnswer() })
-                        } else if (!drafting && !loading) {
-                            Spacer(Modifier.size(42.dp))
-                        }
-                    }
-                    // Keep the model and useful actions visible even before the user starts typing.
-                    // Previously this whole rail appeared only while drafting, leaving the selected
-                    // model and search controls hidden in the empty-chat state.
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Box(Modifier.weight(1f)) {
-                            ModelReasoningChip(model = effectiveChatModel, assistant = assistant,
-                                modelListState = modelList, onClick = ::chooseModel,
-                                onUpdateChatModel = onUpdateChatModel,
-                                onUpdateModelReasoningLevel = onUpdateModelReasoningLevel)
-                        }
-                        SearchPickerButton(enableSearch = enableSearch, settings = settings, model = effectiveChatModel,
-                            modifier = Modifier.size(38.dp), onUpdateSearchMode = onUpdateSearchMode,
-                            onUpdateSearchService = onUpdateSearchService)
-                        if (drafting) {
-                            ActionIconButton(onClick = { isFullScreen = true }) {
-                                Icon(HugeIcons.Fullscreen, stringResource(R.string.text_area_fullscreen_edit), Modifier.size(18.dp))
-                            }
-                        }
-                        ActionIconButton(onClick = onMoreClick) {
-                            Icon(HugeIcons.Add01, stringResource(R.string.more_options))
-                        }
-                    }
-
-                    if (loading) {
-                        KeepScreenOn()
                     }
                 }
-            }
-            if (showDisclaimer && state.isEmpty()) {
-                Text(
-                    stringResource(R.string.maginx_disclaimer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+                if (showDisclaimer && state.isEmpty()) {
+                    Text(
+                        stringResource(R.string.maginx_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                }
             }
         }
     }
