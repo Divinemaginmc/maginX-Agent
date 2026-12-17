@@ -41,13 +41,13 @@ internal fun migrateWorkspaceToolsFrom(stored: Set<String>): Pair<Set<String>, S
  *
  * @property blacklist tools that require a fresh confirmation before running. In Semi mode
  *   these ask; in Auto they are ignored; in Manual every tool asks regardless.
- * @property mode the posture level ([ApprovalMode]). Default [ApprovalMode.MANUAL] on a fresh
- *   install or after upgrade from the old YOLO scheme — the safest posture, so the user opts
- *   *out* of friction deliberately rather than discovering it was off.
+ * @property mode the posture level ([ApprovalMode]). Defaults to [ApprovalMode.AUTO] on a fresh
+ *   install or when no mode has been saved, so ordinary tool calls do not interrupt chat. The
+ *   non-waivable safety floor and Android permission/consent checks remain in force.
  */
 data class ToolApprovalSnapshot(
     val blacklist: Set<String> = emptySet(),
-    val mode: ApprovalMode = ApprovalMode.MANUAL,
+    val mode: ApprovalMode = ApprovalMode.AUTO,
 )
 
 /**
@@ -62,8 +62,8 @@ data class ToolApprovalSnapshot(
  *
  * 2. **Approval mode** — the three-level posture selector ([ApprovalMode]). Replaces the old
  *    single-boolean YOLO toggle. The retired `global_auto_approve_yolo` key is no longer read;
- *    a pre-existing value is simply ignored (the mode defaults to MANUAL), so upgrading from
- *    the YOLO scheme resets every user to the safest posture.
+ *    a pre-existing value is simply ignored. If no explicit mode is stored, the mode defaults
+ *    to AUTO so ordinary work does not require repeated confirmation.
  *
  * The companion in-memory "Allow for this chat" allow-list lives in
  * [me.rerere.rikkahub.data.ai.tools.ToolApprovalAllowList] and resets on /new or app
@@ -82,7 +82,7 @@ class ToolApprovalPreferences(private val context: Context) {
         migrateWorkspaceToolsFrom(it[K_BLACKLIST].orEmpty()).first
     }
 
-    /** Live flow of the current approval mode. Default [ApprovalMode.MANUAL]. */
+    /** Live flow of the current approval mode. Default [ApprovalMode.AUTO]. */
     val modeFlow: Flow<ApprovalMode> = store.data.map { snapshotMode(it[K_MODE]) }
 
     suspend fun currentBlacklist(): Set<String> =
@@ -128,7 +128,7 @@ class ToolApprovalPreferences(private val context: Context) {
         store.edit { prefs -> prefs[K_BLACKLIST] = prefs[K_BLACKLIST].orEmpty() + clean }
     }
 
-    /** Resolve a stored mode string to [ApprovalMode], defaulting to [ApprovalMode.MANUAL]. */
+    /** Resolve a stored mode string to [ApprovalMode], defaulting to [ApprovalMode.AUTO]. */
     private fun snapshotMode(stored: String?): ApprovalMode =
-        stored?.let { runCatching { ApprovalMode.valueOf(it) }.getOrNull() } ?: ApprovalMode.MANUAL
+        stored?.let { runCatching { ApprovalMode.valueOf(it) }.getOrNull() } ?: ApprovalMode.AUTO
 }
