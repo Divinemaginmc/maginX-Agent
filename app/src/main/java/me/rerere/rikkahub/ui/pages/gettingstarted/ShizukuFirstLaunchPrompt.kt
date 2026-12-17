@@ -95,7 +95,9 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
         // Claim the one-shot before suspension so two initially composed chat entries cannot
         // both open the same setup dialog.
         context.writeBooleanPreference(SHIZUKU_FIRST_LAUNCH_SEEN, true)
-        val missing = withContext(Dispatchers.IO) { loadMissingRuntimePermissions() }
+        val missing = withContext(Dispatchers.IO) {
+            runCatching { loadMissingRuntimePermissions() }.getOrDefault(emptyList())
+        }
         if (missing.isNotEmpty()) {
             permissionRows = missing
             selectedPermissions = missing.mapTo(linkedSetOf()) { it.id }
@@ -115,7 +117,10 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
                     runCatching { grantRuntimePermissionsWithShizuku(context, requested) }
                         .getOrElse { RuntimePermissionGrantResult(emptySet(), requested.toSet(), it.message ?: "") }
                 }
-                val refreshed = withContext(Dispatchers.IO) { loadMissingRuntimePermissions() }
+                val previousRows = permissionRows
+                val refreshed = withContext(Dispatchers.IO) {
+                    runCatching { loadMissingRuntimePermissions() }.getOrDefault(previousRows)
+                }
                 permissionRows = refreshed
                 selectedPermissions = selectedPermissions.intersect(refreshed.map { it.id }.toSet())
                 busy = false

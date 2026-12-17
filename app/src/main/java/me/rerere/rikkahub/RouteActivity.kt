@@ -91,6 +91,7 @@ import me.rerere.rikkahub.ui.pages.extensions.QuickMessagesPage
 import me.rerere.rikkahub.ui.pages.extensions.skills.SkillDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.skills.SkillsPage
 import me.rerere.rikkahub.ui.pages.gettingstarted.GettingStartedPage
+import me.rerere.rikkahub.ui.pages.gettingstarted.ShizukuFirstLaunchPrompt
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
@@ -323,6 +324,10 @@ class RouteActivity : ComponentActivity() {
                 )
                 TTSController()
                 me.rerere.rikkahub.maginid.LocalWelcome()
+                ShizukuFirstLaunchPrompt(
+                    enabled = deepLinkConversationId == null &&
+                        (intent?.action == null || intent?.action == Intent.ACTION_MAIN),
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
