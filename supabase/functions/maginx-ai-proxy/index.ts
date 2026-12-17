@@ -73,7 +73,13 @@ function resolveRoute(url: URL): Route | null {
   const suffix = url.pathname.slice(marker + FUNCTION_NAME.length);
   const slash = suffix.indexOf("/");
   if (slash < 1) return null;
-  return { provider: suffix.slice(0, slash), endpoint: suffix.slice(slash + 1) };
+  const versionedEndpoint = suffix.slice(slash + 1);
+  // OpenAI clients call .../<provider>/v1/chat/completions. The upstream base URLs
+  // already include /v1, so strip the path's version segment before forwarding.
+  const endpoint = versionedEndpoint.startsWith("v1/")
+    ? versionedEndpoint.slice("v1/".length)
+    : versionedEndpoint;
+  return { provider: suffix.slice(0, slash), endpoint };
 }
 
 function autoModelCatalog(): Response {
@@ -111,10 +117,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const route = resolveRoute(new URL(req.url));
-  if (!route || !["v1/models", "v1/chat/completions"].includes(route.endpoint)) {
+  if (!route || !["models", "chat/completions"].includes(route.endpoint)) {
     return openAiError("Unsupported proxy route.", 404, "invalid_request_error");
   }
-  const isModels = route.endpoint === "v1/models";
+  const isModels = route.endpoint === "models";
   if ((isModels && req.method !== "GET") || (!isModels && req.method !== "POST")) {
     return openAiError("Unsupported method.", 405, "invalid_request_error");
   }
