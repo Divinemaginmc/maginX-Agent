@@ -14,7 +14,7 @@ const AUTO_MODEL = "maginx-auto";
 type ProviderConfig = {
   slug: string;
   baseUrl: string;
-  apiKey: string;
+  apiKey?: string;
   model: string;
 };
 type Route = { provider: string; endpoint: string };
@@ -43,10 +43,10 @@ function providerConfig(slug: string): ProviderConfig | null {
         model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       };
     }
-    case "pollinations": {
-      const apiKey = Deno.env.get("POLLINATIONS_API_KEY")?.trim() ?? "";
-      return apiKey ? { slug, baseUrl: "https://gen.pollinations.ai/v1", apiKey, model: "openai" } : null;
-    }
+    case "pollinations":
+      // Use Pollinations' keyless OpenAI-compatible endpoint as the final Auto fallback.
+      // An optional account key is deliberately not sent here, avoiding account-balance billing.
+      return { slug, baseUrl: "https://text.pollinations.ai/openai", model: "openai-fast" };
     case "nvidia": {
       const apiKey = Deno.env.get("NVIDIA_API_KEY")?.trim() ?? "";
       return apiKey ? { slug, baseUrl: "https://integrate.api.nvidia.com/v1", apiKey, model: "meta/llama-3.3-70b-instruct" } : null;
@@ -60,7 +60,7 @@ function providerConfig(slug: string): ProviderConfig | null {
   }
 }
 
-// Route order is the failover priority. Only configured secret-backed providers are tried.
+// Route order is the failover priority. Paid providers use server-side secrets; Pollinations is keyless fallback.
 function configuredProviders(): ProviderConfig[] {
   return ["groq", "nvidia", "cloudflare", "pollinations"]
     .map(providerConfig)
@@ -101,7 +101,7 @@ async function forward(
   return await fetch(`${config.baseUrl}/${endpoint}`, {
     method: req.method,
     headers: {
-      Authorization: `Bearer ${config.apiKey}`,
+      ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
       Accept: req.headers.get("accept")?.includes("text/event-stream")
         ? "text/event-stream"
         : "application/json",
@@ -109,7 +109,7 @@ async function forward(
     },
     body,
     redirect: "manual",
-    signal: AbortSignal.timeout(endpoint === "v1/models" ? 15_000 : 150_000),
+    signal: AbortSignal.timeout(endpoint === "models" ? 15_000 : 150_000),
   });
 }
 
