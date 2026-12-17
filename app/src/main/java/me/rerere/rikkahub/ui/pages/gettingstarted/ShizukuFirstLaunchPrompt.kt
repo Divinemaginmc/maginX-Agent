@@ -92,12 +92,18 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
 
     LaunchedEffect(enabled) {
         if (!enabled || context.readBooleanPreference(SHIZUKU_FIRST_LAUNCH_SEEN)) return@LaunchedEffect
-        // Claim the one-shot before suspension so two initially composed chat entries cannot
-        // both open the same setup dialog.
+        // Claim the one-shot before suspension so activity re-entry cannot open duplicate dialogs.
         context.writeBooleanPreference(SHIZUKU_FIRST_LAUNCH_SEEN, true)
-        val missing = withContext(Dispatchers.IO) {
-            runCatching { loadMissingRuntimePermissions() }.getOrDefault(emptyList())
+        val missingResult = withContext(Dispatchers.IO) {
+            runCatching { loadMissingRuntimePermissions() }
         }
+        if (missingResult.isFailure) {
+            // Do not permanently consume the first-launch prompt if package permission inventory
+            // could not be read; the next activity launch can retry instead of silently skipping setup.
+            context.writeBooleanPreference(SHIZUKU_FIRST_LAUNCH_SEEN, false)
+            return@LaunchedEffect
+        }
+        val missing = missingResult.getOrThrow()
         if (missing.isNotEmpty()) {
             permissionRows = missing
             selectedPermissions = missing.mapTo(linkedSetOf()) { it.id }
