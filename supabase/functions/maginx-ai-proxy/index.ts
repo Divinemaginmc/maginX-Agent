@@ -44,9 +44,12 @@ function providerConfig(slug: string): ProviderConfig | null {
       };
     }
     case "pollinations":
-      // Use Pollinations' keyless OpenAI-compatible endpoint as the final Auto fallback.
-      // An optional account key is deliberately not sent here, avoiding account-balance billing.
+      // Keyless OpenAI-compatible endpoint; deliberately omit account auth to avoid billing.
       return { slug, baseUrl: "https://text.pollinations.ai/openai", model: "openai-fast" };
+    case "kilo":
+      return { slug, baseUrl: "https://ai-gateway.kilo.ai/api/v1", model: "kilo-auto/free" };
+    case "grexlabs":
+      return { slug, baseUrl: "https://api.grexlabs.in/v1", model: "auto:free" };
     case "nvidia": {
       const apiKey = Deno.env.get("NVIDIA_API_KEY")?.trim() ?? "";
       return apiKey ? { slug, baseUrl: "https://integrate.api.nvidia.com/v1", apiKey, model: "meta/llama-3.3-70b-instruct" } : null;
@@ -60,11 +63,24 @@ function providerConfig(slug: string): ProviderConfig | null {
   }
 }
 
-// Route order is the failover priority. Paid providers use server-side secrets; Pollinations is keyless fallback.
+// The branded Auto alias stays single in-app; the proxy cycles through eight model routes.
+// Secret-backed Magin X providers are preferred, followed by keyless Pollinations, Kilo, and GrexLabs.
 function configuredProviders(): ProviderConfig[] {
-  return ["groq", "nvidia", "cloudflare", "pollinations"]
+  const paid = ["groq", "nvidia", "cloudflare"]
     .map(providerConfig)
     .filter((provider): provider is ProviderConfig => provider !== null);
+  const freeRoutes: Array<[string, string]> = [
+    ["pollinations", "openai-fast"],
+    ["pollinations", "openai"],
+    ["kilo", "kilo-auto/free"],
+    ["kilo", "openrouter/free"],
+    ["grexlabs", "auto:free"],
+  ];
+  const keyless = freeRoutes.flatMap(([slug, model]) => {
+    const provider = providerConfig(slug);
+    return provider ? [{ ...provider, model }] : [];
+  });
+  return [...paid, ...keyless];
 }
 
 function resolveRoute(url: URL): Route | null {
@@ -98,19 +114,26 @@ async function forward(
   endpoint: string,
   body?: string,
 ): Promise<Response> {
-  return await fetch(`${config.baseUrl}/${endpoint}`, {
-    method: req.method,
-    headers: {
-      ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
-      Accept: req.headers.get("accept")?.includes("text/event-stream")
-        ? "text/event-stream"
-        : "application/json",
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(endpoint === "models" ? 15_000 : 150_000),
-  });
+  const controller = new AbortController();
+  // Bound each upstream's connection/header wait so the Auto chain can fail over promptly.
+  const timeout = setTimeout(() => controller.abort(), endpoint === "models" ? 10_000 : 12_000);
+  try {
+    return await fetch(`${config.baseUrl}/${endpoint}`, {
+      method: req.method,
+      headers: {
+        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+        Accept: req.headers.get("accept")?.includes("text/event-stream")
+          ? "text/event-stream"
+          : "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 Deno.serve(async (req) => {
