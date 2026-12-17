@@ -32,6 +32,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.PollinationsClassic
 import me.rerere.ai.registry.ModelRegistry
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.AssistantResolver
@@ -446,7 +447,8 @@ class SettingsStore(
                     ?: DEFAULT_AUTO_MODEL_ID,
                 enableSuggestion = preferences[ENABLE_SUGGESTION] != false,
                 errorCardAutoDismiss = preferences[ERROR_CARD_AUTO_DISMISS] == true,
-                imageGenerationModelId = preferences[IMAGE_GENERATION_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: Uuid.random(),
+                imageGenerationModelId = preferences[IMAGE_GENERATION_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+                    ?: PollinationsClassic.imageModel.id,
                 videoGenerationModelId = preferences[VIDEO_GENERATION_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: Uuid.random(),
                 titlePrompt = preferences[TITLE_PROMPT] ?: DEFAULT_TITLE_PROMPT,
                 translatePrompt = preferences[TRANSLATION_PROMPT] ?: DEFAULT_TRANSLATION_PROMPT,
@@ -796,8 +798,21 @@ class SettingsStore(
             val validLorebookIds = settings.lorebooks.map { it.id }.toSet()
             val validQuickMessageIds = settings.quickMessages.map { it.id }.toSet()
             val asrProviders = settings.asrProviders.distinctBy { it.id }
+            val dedupedProviders = settings.providers.distinctBy { it.id }
+            val configuredImageModelExists = dedupedProviders.any { provider ->
+                provider.models.any { it.id == settings.imageGenerationModelId }
+            }
+            val defaultImageModelId = dedupedProviders
+                .firstOrNull { it.id == DEFAULT_POLLINATIONS_IMAGE_PROVIDER_ID && it.enabled }
+                ?.models?.firstOrNull()?.id
+            val imageGenerationModelId = when {
+                configuredImageModelExists -> settings.imageGenerationModelId
+                defaultImageModelId != null -> defaultImageModelId
+                else -> settings.imageGenerationModelId
+            }
             settings.copy(
-                providers = settings.providers.distinctBy { it.id }.map { provider ->
+                imageGenerationModelId = imageGenerationModelId,
+                providers = dedupedProviders.map { provider ->
                     when (provider) {
                         is ProviderSetting.OpenAI -> provider.copy(
                             models = provider.models.distinctBy { model -> model.id }
@@ -1044,7 +1059,7 @@ data class Settings(
     val chatModelId: Uuid = Uuid.random(),
     val fastModelId: Uuid = Uuid.random(),
     val fastModelReasoningLevel: ReasoningLevel = ReasoningLevel.AUTO,
-    val imageGenerationModelId: Uuid = Uuid.random(),
+    val imageGenerationModelId: Uuid = PollinationsClassic.imageModel.id,
     val videoGenerationModelId: Uuid = Uuid.random(),
     val titlePrompt: String = DEFAULT_TITLE_PROMPT,
     val translateModeId: Uuid = Uuid.random(),

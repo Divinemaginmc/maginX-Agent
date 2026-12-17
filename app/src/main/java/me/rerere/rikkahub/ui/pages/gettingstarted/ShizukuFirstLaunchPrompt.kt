@@ -68,6 +68,7 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var showDialog by remember { mutableStateOf(false) }
     var permissionRows by remember { mutableStateOf(emptyList<PermissionInventory.Row>()) }
+    var manualRows by remember { mutableStateOf(emptyList<PermissionInventory.Row>()) }
     var selectedPermissions by remember { mutableStateOf(emptySet<String>()) }
     var shizukuStatus by remember { mutableStateOf(ShizukuManager.status(context)) }
     var requestingShizuku by remember { mutableStateOf(false) }
@@ -103,7 +104,17 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
             return@LaunchedEffect
         }
         val missing = missingResult.getOrThrow()
-        if (missing.isNotEmpty()) {
+        val inventoryResult = withContext(Dispatchers.IO) {
+            runCatching { PermissionInventory.build(context) }
+        }
+        if (inventoryResult.isFailure) {
+            context.writeBooleanPreference(SHIZUKU_FIRST_LAUNCH_SEEN, false)
+            return@LaunchedEffect
+        }
+        manualRows = inventoryResult.getOrThrow().filter { row ->
+            row.group == Group.SpecialAccess || row.group == Group.ServicesAndIntegrations
+        }
+        if (missing.isNotEmpty() || manualRows.any { it.status == Status.DENIED }) {
             permissionRows = missing
             selectedPermissions = missing.mapTo(linkedSetOf()) { it.id }
             showDialog = true
@@ -166,7 +177,23 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
         }
         DisposableEffect(lifecycleOwner) {
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) refreshShizuku()
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    refreshShizuku()
+                    scope.launch {
+                        val refreshed = withContext(Dispatchers.IO) {
+                            runCatching { PermissionInventory.build(context) }.getOrNull()
+                        } ?: return@launch
+                        manualRows = refreshed.filter {
+                            it.group == Group.SpecialAccess || it.group == Group.ServicesAndIntegrations
+                        }
+                        val missingRuntime = refreshed.filter {
+                            it.group == Group.Runtime && it.status == Status.DENIED &&
+                                it.grant is GrantAction.Runtime
+                        }
+                        permissionRows = missingRuntime
+                        selectedPermissions = selectedPermissions.intersect(missingRuntime.map { it.id }.toSet())
+                    }
+                }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -235,6 +262,33 @@ fun ShizukuFirstLaunchPrompt(enabled: Boolean) {
                                 }
                             }
                             HorizontalDivider()
+                        }
+                    }
+                    if (manualRows.any { it.status == Status.DENIED }) {
+                        Text(stringResource(R.string.mx_permission_manual_settings_title),
+                            style = MaterialTheme.typography.titleSmall)
+                        manualRows.filter { it.status == Status.DENIED }.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    (row.grant as? PermissionInventory.GrantAction.SystemSettings)?.let { action ->
+                                        runCatching { context.startActivity(action.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    }
+                                }.padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(row.label, style = MaterialTheme.typography.bodyMedium)
+                                    Text(row.description, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = {
+                                    (row.grant as? PermissionInventory.GrantAction.SystemSettings)?.let { action ->
+                                        runCatching { context.startActivity(action.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    }
+                                }) {
+                                    Text(stringResource(R.string.mx_permission_open_settings))
+                                }
+                            }
                         }
                     }
                     Text(stringResource(R.string.mx_shizuku_special_access_note),

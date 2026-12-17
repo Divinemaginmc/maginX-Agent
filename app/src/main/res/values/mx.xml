@@ -80,5 +80,7 @@
     <string name="mx_shizuku_select_one">Select at least one permission.</string>
     <string name="mx_shizuku_authorization_denied">Shizuku authorization was declined. You can try again or continue without it.</string>
     <string name="mx_shizuku_grant_result">Granted %1$d; couldn’t grant %2$d. The remaining permissions can be reviewed in Android Settings.</string>
-    <string name="mx_shizuku_special_access_note">This batch only grants selected runtime permissions requested by Magin X. Special access and service permissions must still be enabled separately in Android Settings.</string>
+    <string name="mx_shizuku_special_access_note">This batch only grants selected runtime permissions requested by Magin X. Special access and service permissions must still be enabled separately in Android Settings; Android requires your approval and does not allow them to be silently granted.</string>
+    <string name="mx_permission_manual_settings_title">Special access and services</string>
+    <string name="mx_permission_open_settings">Open Settings</string>
 </resources>

@@ -40,5 +40,7 @@
     <string name="mx_shizuku_select_one">请至少选择一项权限。</string>
     <string name="mx_shizuku_authorization_denied">Shizuku 授权已拒绝。你可以重试或暂时跳过。</string>
     <string name="mx_shizuku_grant_result">已授予 %1$d 项；%2$d 项未能授予。剩余权限可在 Android 设置中查看。</string>
-    <string name="mx_shizuku_special_access_note">此操作仅授予 Magin X 请求的已选运行时权限。特殊访问和服务权限仍需在 Android 设置中单独开启。</string>
+    <string name="mx_shizuku_special_access_note">此操作仅授予 Magin X 请求的已选运行时权限。特殊访问和服务权限仍需在 Android 设置中单独开启；Android 要求你确认，无法静默授予。</string>
+    <string name="mx_permission_manual_settings_title">特殊访问和服务</string>
+    <string name="mx_permission_open_settings">打开设置</string>
 </resources>

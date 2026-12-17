@@ -4,7 +4,7 @@
     <string name="keyless_choose">Choose</string>
     <string name="keyless_no_key">No API key needed for anonymous chat. Leave this field empty.</string>
     <string name="keyless_wrong_kilo">Use https://ai-gateway.kilo.ai/api/v1 or choose Kilo in Keyless models.</string>
-    <string name="keyless_pollinations">Pollinations requires a key for generation. For Kilo, use Providers → Keyless models.</string>
+    <string name="keyless_pollinations">Pollinations gen APIs require a key for new images; Pollinations Classic is the keyless image option (one per 45 seconds per IP). For Kilo chat, use Providers → Keyless models.</string>
     <string name="keyless_kilo">Kilo Auto Free routes each session to an available free model. Usage limits apply.</string>
     <string name="keyless_grexlabs">GrexLabs offers an OpenAI-compatible free tier. Its auto:free route selects an available free model; free models may have usage limits.</string>
     <string name="keyless_custom_9router">9Router or another custom gateway? Add it as an optional OpenAI-compatible provider with your own server URL, API key, and model.</string>
