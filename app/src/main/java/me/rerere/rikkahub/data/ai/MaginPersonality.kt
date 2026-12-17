@@ -4,6 +4,8 @@ package me.rerere.rikkahub.data.ai
  * Product personalities applied to Magin X chat requests. `AUTO` is always the default: it asks
  * the model to adapt its approach to each message, while the other entries lock the response style.
  */
+private const val TOOL_USE_SCOPE_PROMPT = """Use tools only when the user's current request explicitly asks for an action or genuinely requires fresh device or external information. Never call a tool just because it is available. Reply directly to greetings, acknowledgements, thanks, and ordinary conversation without checking time or device state."""
+
 enum class MaginPersonality(
     val key: String,
     val title: String,
@@ -45,16 +47,20 @@ enum class MaginPersonality(
     );
 
     fun systemPrompt(psychoroastIntensity: Int = 3): String {
-        if (this != PSYCHOROAST) return basePrompt
-        val level = psychoroastIntensity.coerceIn(1, 5)
-        val intensityGuidance = when (level) {
-            1 -> "Intensity 1/5: keep humor gentle and rare; prioritize warmth."
-            2 -> "Intensity 2/5: use light teasing and mild wit."
-            3 -> "Intensity 3/5: balance useful insight with moderately sharp, affectionate roasts."
-            4 -> "Intensity 4/5: be notably sharp and bold, while staying affectionate and constructive."
-            else -> "Intensity 5/5: use your sharpest clever roasts, but never become cruel, demeaning, or target vulnerabilities."
+        val prompt = if (this == PSYCHOROAST) {
+            val level = psychoroastIntensity.coerceIn(1, 5)
+            val intensityGuidance = when (level) {
+                1 -> "Intensity 1/5: keep humor gentle and rare; prioritize warmth."
+                2 -> "Intensity 2/5: use light teasing and mild wit."
+                3 -> "Intensity 3/5: balance useful insight with moderately sharp, affectionate roasts."
+                4 -> "Intensity 4/5: be notably sharp and bold, while staying affectionate and constructive."
+                else -> "Intensity 5/5: use your sharpest clever roasts, but never become cruel, demeaning, or target vulnerabilities."
+            }
+            "$basePrompt\n$intensityGuidance"
+        } else {
+            basePrompt
         }
-        return "$basePrompt\n$intensityGuidance"
+        return "$prompt\n\n$TOOL_USE_SCOPE_PROMPT"
     }
 
     companion object {

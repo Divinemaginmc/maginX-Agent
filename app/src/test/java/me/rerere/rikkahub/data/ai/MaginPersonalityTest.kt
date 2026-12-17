@@ -9,6 +9,7 @@ class MaginPersonalityTest {
     fun `unknown preference falls back to adaptive Auto`() {
         assertEquals(MaginPersonality.AUTO, MaginPersonality.fromKey("not-a-personality"))
         assertTrue(MaginPersonality.AUTO.systemPrompt().contains("Adapt your approach to each message"))
+        assertTrue(MaginPersonality.AUTO.systemPrompt().contains("Never call a tool just because it is available"))
     }
 
     @Test

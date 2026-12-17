@@ -1,5 +1,6 @@
 // Magin X OpenAI-compatible gateway. Provider credentials remain in Supabase Function
 // secrets; the Android app receives only the Magin X auto-model alias.
+import { isSimpleConversation } from "./simple-conversation.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -230,36 +231,6 @@ Deno.serve(async (req) => {
   }
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders(upstream) });
 });
-
-function isSimpleConversation(messages: unknown[]): boolean {
-  let lastUser: Record<string, unknown> | null = null;
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const candidate = messages[index];
-    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
-    if ((candidate as Record<string, unknown>).role === "user") {
-      lastUser = candidate as Record<string, unknown>;
-      break;
-    }
-  }
-  if (!lastUser) return false;
-  const content = lastUser.content;
-  let text: string;
-  if (typeof content === "string") {
-    text = content;
-  } else if (Array.isArray(content)) {
-    if (content.some((part) => !part || typeof part !== "object" ||
-      !["text", "input_text"].includes(String((part as Record<string, unknown>).type)))) return false;
-    text = content.map((part) => String((part as Record<string, unknown>).text ?? "")).join(" ");
-  } else {
-    return false;
-  }
-  const normalized = text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/ +/g, " ").trim();
-  return new Set([
-    "hi", "hello", "hey", "hiya", "howdy", "yo", "hi there", "hello there",
-    "good morning", "good afternoon", "good evening", "good night",
-    "how are you", "how are you doing", "whats up", "thanks", "thank you", "ok", "okay", "cool", "nice",
-  ]).has(normalized);
-}
 
 function responseHeaders(upstream: Response): Headers {
   const headers = new Headers(corsHeaders);

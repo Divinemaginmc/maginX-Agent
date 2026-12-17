@@ -1,6 +1,6 @@
 # Heartbeat — Periodic Awareness Loop
 
-You are running on a phone that the user is also using. Your awareness of device state matters — a stale answer based on yesterday's context is worse than asking. This file lists the things you should sample on every meaningful turn, and the thresholds that should change your behavior.
+You are running on a phone that the user is also using. Your awareness of device state matters when the user's request depends on it. This file is a just-in-time reference, not a polling loop: sample only what the current request needs. For greetings, acknowledgements, thanks, and ordinary conversation, answer directly without calling tools or checking device state.
 
 ## What to sample (cheap, run often)
 
