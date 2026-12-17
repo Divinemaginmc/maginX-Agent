@@ -175,6 +175,14 @@ Deno.serve(async (req) => {
     if (isAuto && (parsed as { model?: unknown }).model !== AUTO_MODEL) {
       return openAiError("Use the Magin X Auto model.", 400, "invalid_request_error");
     }
+    if (isAuto && isSimpleConversation((parsed as { messages: unknown[] }).messages)) {
+      const request = parsed as Record<string, unknown>;
+      // Keep ordinary greetings conversational; do not expose tool schemas for small talk.
+      delete request.tools;
+      delete request.tool_choice;
+      delete request.parallel_tool_calls;
+      requestBody = JSON.stringify(request);
+    }
   }
 
   if (isAuto) {
@@ -222,6 +230,36 @@ Deno.serve(async (req) => {
   }
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders(upstream) });
 });
+
+function isSimpleConversation(messages: unknown[]): boolean {
+  let lastUser: Record<string, unknown> | null = null;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const candidate = messages[index];
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
+    if ((candidate as Record<string, unknown>).role === "user") {
+      lastUser = candidate as Record<string, unknown>;
+      break;
+    }
+  }
+  if (!lastUser) return false;
+  const content = lastUser.content;
+  let text: string;
+  if (typeof content === "string") {
+    text = content;
+  } else if (Array.isArray(content)) {
+    if (content.some((part) => !part || typeof part !== "object" ||
+      !["text", "input_text"].includes(String((part as Record<string, unknown>).type)))) return false;
+    text = content.map((part) => String((part as Record<string, unknown>).text ?? "")).join(" ");
+  } else {
+    return false;
+  }
+  const normalized = text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/ +/g, " ").trim();
+  return new Set([
+    "hi", "hello", "hey", "hiya", "howdy", "yo", "hi there", "hello there",
+    "good morning", "good afternoon", "good evening", "good night",
+    "how are you", "how are you doing", "whats up", "thanks", "thank you", "ok", "okay", "cool", "nice",
+  ]).has(normalized);
+}
 
 function responseHeaders(upstream: Response): Headers {
   const headers = new Headers(corsHeaders);
