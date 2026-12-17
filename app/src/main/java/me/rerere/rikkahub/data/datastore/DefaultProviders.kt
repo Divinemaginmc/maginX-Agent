@@ -13,7 +13,7 @@ import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ProviderSetting
-import me.rerere.ai.provider.providers.openai.KeylessGateway
+import me.rerere.rikkahub.maginid.MAGIN_AI_PROXY_BASE_URL
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import kotlin.uuid.Uuid
@@ -22,20 +22,30 @@ val DEFAULT_AUTO_MODEL_ID = Uuid.parse("b7055fb4-39f9-4042-a88a-0d80ed76cf08")
 val DEFAULT_CODEX_PROVIDER_ID = Uuid.parse("7ce7e322-b995-4b0c-9d48-42e08dcfcdda")
 val DEFAULT_GROK_PROVIDER_ID = Uuid.parse("8f3e1d20-4b6a-4c9e-a1f2-9d5c7e0b3a44")
 val DEFAULT_GEMINI_OAUTH_PROVIDER_ID = Uuid.parse("2b6c1f84-73ad-4e35-b0c7-1a9e4d5f8c21")
+val DEFAULT_MAGINX_PROXY_PROVIDER_ID = Uuid.parse("d5f44a84-e9b6-41ce-9f22-23c8aa6e375f")
+val DEFAULT_MAGINX_AUTO_MODEL_ID = Uuid.parse("e610933d-1296-4d99-9430-36dcde0c5324")
 
 val DEFAULT_PROVIDERS = listOf(
-    // Magin X Free AI is the zero-setup default: anonymous Kilo free-tier routing, no
-    // provider key stored on device. Free-tier availability/rate limits are upstream-owned.
+    // Every model request goes through the Magin X server-side router. Provider API keys
+    // remain in Supabase function secrets and are never bundled into the Android client.
     ProviderSetting.OpenAI(
-        id = Uuid.parse("c32dbf53-e468-42a8-8ecf-055c4a392a6a"),
-        name = "Magin X Free AI",
-        baseUrl = KeylessGateway.KILO.endpoint,
+        id = DEFAULT_MAGINX_PROXY_PROVIDER_ID,
+        name = "Magin X AI",
+        baseUrl = "$MAGIN_AI_PROXY_BASE_URL/auto/v1",
         apiKey = "",
         enabled = true,
         builtIn = true,
         includeHistoryReasoning = false,
-        models = listOf(KeylessGateway.KILO.starter()),
-        shortDescription = { Text("Free keyless chat · limits may apply") },
+        models = listOf(
+            Model(
+                id = DEFAULT_MAGINX_AUTO_MODEL_ID,
+                modelId = "maginx-auto",
+                displayName = "Magin X Auto",
+                abilities = listOf(ModelAbility.TOOL),
+                supportedParameters = listOf("tools"),
+            ),
+        ),
+        shortDescription = { Text("Magin X Cloud · secure automatic routing") },
     ),
     ProviderSetting.AICore(
         // On-device provider sits at the top of the list so the agent's primary surface for

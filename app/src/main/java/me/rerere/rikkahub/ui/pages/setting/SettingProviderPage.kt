@@ -84,7 +84,8 @@ import me.rerere.rikkahub.ui.components.ui.decodeProviderSetting
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.useEditState
-import me.rerere.rikkahub.maginid.MAGIN_AI_PROXY_BASE_URL
+import me.rerere.rikkahub.data.datastore.DEFAULT_MAGINX_PROXY_PROVIDER_ID
+import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.ImageUtils
@@ -102,25 +103,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
     var searchQuery by remember { mutableStateOf("") }
     val lazyListState = rememberLazyListState()
     var providerToDelete by remember { mutableStateOf<ProviderSetting?>(null) }
-    var showKeyless by remember { mutableStateOf(false) }
-    val notice = LocalToaster.current
     val context = LocalContext.current
-    if (showKeyless) {
-        KeylessDialog(
-            onDismiss = { showKeyless = false },
-            onUse = { gateway, model ->
-                vm.updateSettings { it.useKeyless(gateway, model) }
-                showKeyless = false
-                searchQuery = ""
-                notice.show(context.getString(R.string.keyless_saved, model.displayName), type = ToastType.Success)
-            },
-            onAddCustom = { provider ->
-                vm.updateSettings { it.copy(providers = listOf(provider) + it.providers) }
-                showKeyless = false
-                navController.navigate(Screen.SettingProviderDetail(providerId = provider.id.toString()))
-            },
-        )
-    }
     // 预配置服务商按 国模/国际/本地 分组展示（见 ProviderCategories），用户自建的归「其他」。
     // 「已启用」单独置顶成一组，不与品类混排；组内顺序沿用服务商列表里的既有顺序。
     val sections = remember(settings.providers, searchQuery) {
@@ -167,7 +150,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                             )
                         )
                     }
-                    AddButton(onKeyless = { showKeyless = true }) {
+                    AddButton {
                         vm.updateSettings(
                             settings.copy(
                                 providers = listOf(it) + settings.providers
@@ -187,7 +170,6 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
-            if (searchQuery.isBlank()) KeylessEntry { showKeyless = true }
             // Search bar
             OutlinedTextField(
                 value = searchQuery,
@@ -516,24 +498,17 @@ private fun handleImageQRCode(
 }
 
 
-private fun openAiProviderPreset(name: String): ProviderSetting.OpenAI {
-    val slug = when (name) {
-        "Cloudflare Workers AI" -> "cloudflare"
-        "Pollinations" -> "pollinations"
-        "NVIDIA NIM" -> "nvidia"
-        else -> "groq"
-    }
-    return ProviderSetting.OpenAI(
-        name = name,
-        // Provider credentials are held by the Magin X server proxy, never in this client config.
-        baseUrl = "$MAGIN_AI_PROXY_BASE_URL/$slug/v1",
-        apiKey = "",
-        includeHistoryReasoning = false,
+private fun openAiProviderPreset(): ProviderSetting.OpenAI {
+    val default = DEFAULT_PROVIDERS.first { it.id == DEFAULT_MAGINX_PROXY_PROVIDER_ID } as ProviderSetting.OpenAI
+    return default.copy(
+        id = Uuid.random(),
+        builtIn = false,
+        models = default.models.map { it.copy(id = Uuid.random()) },
     )
 }
 
 @Composable
-private fun AddButton(onKeyless: () -> Unit, onAdd: (ProviderSetting) -> Unit) {
+private fun AddButton(onAdd: (ProviderSetting) -> Unit) {
     val dialogState = useEditState<ProviderSetting> {
         onAdd(it.copyProvider(name = it.name.trim()))
     }
@@ -552,26 +527,16 @@ private fun AddButton(onKeyless: () -> Unit, onAdd: (ProviderSetting) -> Unit) {
                 dialogState.dismiss()
             },
             title = {
-                Column {
-                    Text(stringResource(R.string.setting_provider_page_add_provider))
-                    TextButton(onClick = { dialogState.dismiss(); onKeyless() }) {
-                        Text(stringResource(R.string.keyless_title))
-                    }
-                }
+                Text(stringResource(R.string.setting_provider_page_add_provider))
             },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.provider_quick_presets), style = MaterialTheme.typography.titleSmall)
-                    listOf("Cloudflare Workers AI", "Pollinations", "NVIDIA NIM", "Groq").forEach { preset ->
-                        OutlinedButton(
-                            onClick = { dialogState.currentState = openAiProviderPreset(preset) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(preset) }
-                    }
-                    if (dialogState.currentState is ProviderSetting.OpenAI &&
-                        (dialogState.currentState as ProviderSetting.OpenAI).name == "Cloudflare Workers AI") {
-                        Text(stringResource(R.string.provider_cloudflare_account_hint), style = MaterialTheme.typography.bodySmall)
-                    }
+                    OutlinedButton(
+                        onClick = { dialogState.currentState = openAiProviderPreset() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Magin X AI") }
+                    Text(stringResource(R.string.provider_magin_proxy_note), style = MaterialTheme.typography.bodySmall)
                     dialogState.currentState?.let {
                         ProviderConfigure(it) { newState -> dialogState.currentState = newState }
                     }

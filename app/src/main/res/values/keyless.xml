@@ -1,7 +1,7 @@
 <resources>
-    <string name="keyless_title">Free AI · ready to chat</string>
-    <string name="keyless_summary">Kilo free model is preselected · usage limits apply</string>
-    <string name="keyless_choose">Models</string>
+    <string name="keyless_title">Magin X AI</string>
+    <string name="keyless_summary">Private provider keys stay server-side · automatic failover</string>
+    <string name="keyless_choose">Use Magin X</string>
     <string name="keyless_no_key">No API key needed for anonymous chat. Leave this field empty.</string>
     <string name="keyless_wrong_kilo">Use https://ai-gateway.kilo.ai/api/v1 or choose Kilo in Keyless models.</string>
     <string name="keyless_pollinations">Pollinations requires a key for generation. For Kilo, use Providers → Keyless models.</string>
@@ -12,7 +12,7 @@
     <string name="keyless_custom_title">Optional custom provider</string>
     <string name="keyless_custom_model_optional">Model ID (optional)</string>
     <string name="keyless_custom_localhost_note">Use the reachable address of your 9Router server. “localhost” on Android points to the phone, not your computer. Add a model ID now or add models from the provider’s Models tab.</string>
-    <string name="provider_quick_presets">Quick setup · provider keys stay on Magin X Cloud; no key is embedded in this app</string>
+    <string name="provider_quick_presets">Magin X routes to configured AI providers. Provider credentials remain on the server and are never stored in this app.</string>
     <string name="provider_cloudflare_account_hint">Uses the server-side Magin X Cloud proxy. Provider keys are stored server-side and never included in this app.</string>
     <string name="provider_magin_proxy_note">Secure Magin X Cloud proxy · no provider API key is stored on this device.</string>
     <string name="keyless_privacy">This sets the current assistant’s default. When you chat, the provider may receive history and tool results and may log them. Avoid sensitive data.</string>

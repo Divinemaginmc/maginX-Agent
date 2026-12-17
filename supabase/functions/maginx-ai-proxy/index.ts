@@ -1,5 +1,5 @@
-// Server-side OpenAI-compatible gateway for Magin X provider presets.
-// Provider credentials stay in Supabase Function secrets and are never sent to the app.
+// Magin X OpenAI-compatible gateway. Provider credentials remain in Supabase Function
+// secrets; the Android app receives only the Magin X auto-model alias.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -9,8 +9,15 @@ const corsHeaders = {
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const FUNCTION_NAME = "/maginx-ai-proxy/";
+const AUTO_MODEL = "maginx-auto";
 
-type ProviderConfig = { baseUrl: string; apiKey: string };
+type ProviderConfig = {
+  slug: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+};
+type Route = { provider: string; endpoint: string };
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -30,34 +37,74 @@ function providerConfig(slug: string): ProviderConfig | null {
       const apiKey = Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim() ?? "";
       if (!/^[a-zA-Z0-9_-]{8,80}$/.test(account) || !apiKey) return null;
       return {
+        slug,
         baseUrl: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1`,
         apiKey,
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       };
     }
     case "pollinations": {
       const apiKey = Deno.env.get("POLLINATIONS_API_KEY")?.trim() ?? "";
-      return apiKey ? { baseUrl: "https://gen.pollinations.ai/v1", apiKey } : null;
+      return apiKey ? { slug, baseUrl: "https://gen.pollinations.ai/v1", apiKey, model: "openai" } : null;
     }
     case "nvidia": {
       const apiKey = Deno.env.get("NVIDIA_API_KEY")?.trim() ?? "";
-      return apiKey ? { baseUrl: "https://integrate.api.nvidia.com/v1", apiKey } : null;
+      return apiKey ? { slug, baseUrl: "https://integrate.api.nvidia.com/v1", apiKey, model: "meta/llama-3.3-70b-instruct" } : null;
     }
     case "groq": {
       const apiKey = Deno.env.get("GROQ_API_KEY")?.trim() ?? "";
-      return apiKey ? { baseUrl: "https://api.groq.com/openai/v1", apiKey } : null;
+      return apiKey ? { slug, baseUrl: "https://api.groq.com/openai/v1", apiKey, model: "llama-3.3-70b-versatile" } : null;
     }
     default:
       return null;
   }
 }
 
-function resolveRoute(url: URL): { provider: string; endpoint: string } | null {
+// Route order is the failover priority. Only configured secret-backed providers are tried.
+function configuredProviders(): ProviderConfig[] {
+  return ["groq", "nvidia", "cloudflare", "pollinations"]
+    .map(providerConfig)
+    .filter((provider): provider is ProviderConfig => provider !== null);
+}
+
+function resolveRoute(url: URL): Route | null {
   const marker = url.pathname.indexOf(FUNCTION_NAME);
   if (marker < 0) return null;
   const suffix = url.pathname.slice(marker + FUNCTION_NAME.length);
   const slash = suffix.indexOf("/");
   if (slash < 1) return null;
   return { provider: suffix.slice(0, slash), endpoint: suffix.slice(slash + 1) };
+}
+
+function autoModelCatalog(): Response {
+  if (configuredProviders().length === 0) {
+    return openAiError("Magin X AI is not configured yet. Try again later.", 503);
+  }
+  return json({
+    object: "list",
+    data: [{ id: AUTO_MODEL, object: "model", created: 0, owned_by: "maginx" }],
+  });
+}
+
+async function forward(
+  req: Request,
+  config: ProviderConfig,
+  endpoint: string,
+  body?: string,
+): Promise<Response> {
+  return await fetch(`${config.baseUrl}/${endpoint}`, {
+    method: req.method,
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      Accept: req.headers.get("accept")?.includes("text/event-stream")
+        ? "text/event-stream"
+        : "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body,
+    redirect: "manual",
+    signal: AbortSignal.timeout(endpoint === "v1/models" ? 15_000 : 150_000),
+  });
 }
 
 Deno.serve(async (req) => {
@@ -67,13 +114,17 @@ Deno.serve(async (req) => {
   if (!route || !["v1/models", "v1/chat/completions"].includes(route.endpoint)) {
     return openAiError("Unsupported proxy route.", 404, "invalid_request_error");
   }
-  const config = providerConfig(route.provider);
-  if (!config) return openAiError("This provider is not configured on Magin X Cloud.", 503);
-
   const isModels = route.endpoint === "v1/models";
   if ((isModels && req.method !== "GET") || (!isModels && req.method !== "POST")) {
     return openAiError("Unsupported method.", 405, "invalid_request_error");
   }
+
+  const isAuto = route.provider === "auto";
+  const config = isAuto ? null : providerConfig(route.provider);
+  if (!isAuto && !config) {
+    return openAiError("This provider is not configured on Magin X Cloud.", 503);
+  }
+  if (isAuto && isModels) return autoModelCatalog();
 
   let requestBody: string | undefined;
   if (!isModels) {
@@ -92,38 +143,64 @@ Deno.serve(async (req) => {
     if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { messages?: unknown }).messages)) {
       return openAiError("A messages array is required.", 400, "invalid_request_error");
     }
+    if (isAuto && (parsed as { model?: unknown }).model !== AUTO_MODEL) {
+      return openAiError("Use the Magin X Auto model.", 400, "invalid_request_error");
+    }
   }
 
-  const target = `${config.baseUrl}/${route.endpoint}`;
+  if (isAuto) {
+    const candidates = configuredProviders();
+    if (candidates.length === 0) {
+      return openAiError("Magin X AI is not configured yet. Try again later.", 503);
+    }
+    let lastStatus = 503;
+    for (const candidate of candidates) {
+      let upstream: Response;
+      try {
+        const parsed = JSON.parse(requestBody!) as Record<string, unknown>;
+        const routedBody = JSON.stringify({ ...parsed, model: candidate.model });
+        upstream = await forward(req, candidate, route.endpoint, routedBody);
+      } catch {
+        continue;
+      }
+      if (upstream.status >= 300 && upstream.status < 400) {
+        await upstream.body?.cancel().catch(() => undefined);
+        lastStatus = 502;
+        continue;
+      }
+      if (upstream.ok) return new Response(upstream.body, {
+        status: upstream.status,
+        headers: responseHeaders(upstream),
+      });
+      lastStatus = upstream.status;
+      // Never return an upstream error body (it can contain provider details). Try the next
+      // configured secret-backed route for rate limits, temporary failures and model mismatch.
+      await upstream.body?.cancel().catch(() => undefined);
+    }
+    return openAiError("Magin X AI providers are temporarily unavailable. Please retry shortly.",
+      lastStatus >= 500 ? 502 : lastStatus);
+  }
+
   let upstream: Response;
   try {
-    upstream = await fetch(target, {
-      method: req.method,
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        Accept: req.headers.get("accept")?.includes("text/event-stream")
-          ? "text/event-stream"
-          : "application/json",
-        ...(isModels ? {} : { "Content-Type": "application/json" }),
-      },
-      body: requestBody,
-      redirect: "manual",
-      signal: AbortSignal.timeout(isModels ? 15_000 : 150_000),
-    });
+    upstream = await forward(req, config!, route.endpoint, requestBody);
   } catch {
     return openAiError("Provider did not respond. Try again shortly.", 502);
   }
-
-  // Do not forward credentials through upstream redirects.
   if (upstream.status >= 300 && upstream.status < 400) {
+    await upstream.body?.cancel().catch(() => undefined);
     return openAiError("Provider returned an unsupported redirect.", 502);
   }
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders(upstream) });
+});
+
+function responseHeaders(upstream: Response): Headers {
   const headers = new Headers(corsHeaders);
   const contentType = upstream.headers.get("content-type");
   if (contentType) headers.set("Content-Type", contentType);
-  if (upstream.headers.get("content-type")?.includes("text/event-stream")) {
+  if (contentType?.includes("text/event-stream")) {
     headers.set("Cache-Control", "no-cache, no-transform");
     headers.set("X-Accel-Buffering", "no");
   }
-  return new Response(upstream.body, { status: upstream.status, headers });
-});
+  return headers;
+}

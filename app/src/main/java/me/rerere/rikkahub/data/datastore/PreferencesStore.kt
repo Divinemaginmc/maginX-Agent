@@ -32,7 +32,6 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
-import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.registry.ModelRegistry
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.AssistantResolver
@@ -433,7 +432,7 @@ class SettingsStore(
                     }
                 } ?: emptyList(),
                 chatModelId = preferences[SELECT_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
-                    ?: KeylessGateway.KILO.starter().id,
+                    ?: DEFAULT_MAGINX_AUTO_MODEL_ID,
                 fastModelId = preferences[FAST_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
                     ?: DEFAULT_AUTO_MODEL_ID,
                 fastModelReasoningLevel = preferences[FAST_MODEL_REASONING_LEVEL]
@@ -669,25 +668,16 @@ class SettingsStore(
                 val aicoreRow = providers.removeAt(aicoreIndex)
                 providers.add(0, aicoreRow)
             }
+            // Drop the previous Magin X-branded Kilo experiment from persisted installs.
+            // It used the same stable starter-model ID, which now resolves to Magin X's own proxy.
+            providers.removeAll {
+                it.id == Uuid.parse("c32dbf53-e468-42a8-8ecf-055c4a392a6a") &&
+                    it is ProviderSetting.OpenAI &&
+                    it.name == "Magin X Free AI" &&
+                    it.baseUrl.trimEnd('/') == "https://ai-gateway.kilo.ai/api/v1"
+            }
             DEFAULT_PROVIDERS.forEach { defaultProvider ->
                 if (defaultProvider.id in deletedDefaultIds) return@forEach
-                val keylessDefault = (defaultProvider as? ProviderSetting.OpenAI)
-                    ?.let { KeylessGateway.from(it) }
-                if (keylessDefault != null) {
-                    val existingKeylessIndex = providers.indexOfFirst { provider ->
-                        provider is ProviderSetting.OpenAI && KeylessGateway.from(provider) == keylessDefault
-                    }
-                    if (existingKeylessIndex >= 0) {
-                        val existing = providers[existingKeylessIndex] as ProviderSetting.OpenAI
-                        val hasStarter = existing.models.any { it.modelId == keylessDefault.starter().modelId }
-                        if (!hasStarter) {
-                            providers[existingKeylessIndex] = existing.copy(
-                                models = existing.models + keylessDefault.starter()
-                            )
-                        }
-                        return@forEach
-                    }
-                }
                 if (providers.none { it.id == defaultProvider.id }) {
                     // On-device built-in providers (AICore, LiteRT) are pinned to the top of
                     // the list in the order they appear in DEFAULT_PROVIDERS. Remote provider
@@ -754,29 +744,21 @@ class SettingsStore(
                 }.toMutableList()
             }
             val newAutoEnabled = it.autoEnabledDefaultSkills + DEFAULT_AUTO_ENABLED_SKILLS
-            // Older installs defaulted to RikkaHub's Auto model, which is unusable until a
-            // provider credential is supplied. Move only that unconfigured default to the
-            // built-in keyless route; preserve any explicit model/provider selection.
+            // Older installs defaulted to RikkaHub Auto or the temporary Kilo route. Move
+            // only those defaults to Magin X's server-side router; preserve explicit choices.
             val rikkaNeedsSetup = providers.filterIsInstance<ProviderSetting.OpenAI>().any {
                 it.baseUrl.trimEnd('/') == "https://api.rikka-ai.com/v1" && it.apiKey.isBlank()
             }
-            val freeModelId = providers.filterIsInstance<ProviderSetting.OpenAI>()
-                .firstOrNull { KeylessGateway.from(it) == KeylessGateway.KILO }
-                ?.models?.firstOrNull { it.modelId == KeylessGateway.KILO.starter().modelId }?.id
-                ?: KeylessGateway.KILO.starter().id
-            val moveLegacyDefaultToFree = it.chatModelId == DEFAULT_AUTO_MODEL_ID && rikkaNeedsSetup
-            val replaceStaleFreeId = it.chatModelId == KeylessGateway.KILO.starter().id &&
-                freeModelId != KeylessGateway.KILO.starter().id
-            val chatModelId = when {
-                moveLegacyDefaultToFree || replaceStaleFreeId -> freeModelId
-                else -> it.chatModelId
-            }
-            if (moveLegacyDefaultToFree || replaceStaleFreeId) {
+            val moveLegacyDefaultToMaginX =
+                (it.chatModelId == DEFAULT_AUTO_MODEL_ID && rikkaNeedsSetup) ||
+                    it.chatModelId == DEFAULT_MAGINX_AUTO_MODEL_ID
+            val chatModelId = if (moveLegacyDefaultToMaginX) DEFAULT_MAGINX_AUTO_MODEL_ID else it.chatModelId
+            if (moveLegacyDefaultToMaginX) {
                 assistants = assistants.map { assistant ->
                     if (assistant.id in DEFAULT_ASSISTANTS_IDS &&
                         (assistant.chatModelId == DEFAULT_AUTO_MODEL_ID ||
-                            assistant.chatModelId == KeylessGateway.KILO.starter().id)) {
-                        assistant.copy(chatModelId = freeModelId)
+                            assistant.chatModelId == DEFAULT_MAGINX_AUTO_MODEL_ID)) {
+                        assistant.copy(chatModelId = DEFAULT_MAGINX_AUTO_MODEL_ID)
                     } else assistant
                 }.toMutableList()
             }
@@ -1533,7 +1515,7 @@ internal val DEFAULT_AUTO_ENABLED_SKILLS = setOf("autonomous-agent")
 internal val DEFAULT_ASSISTANTS = listOf(
     Assistant(
         id = DEFAULT_ASSISTANT_ID,
-        chatModelId = KeylessGateway.KILO.starter().id,
+        chatModelId = DEFAULT_MAGINX_AUTO_MODEL_ID,
         name = "Magin X",
         useAssistantAvatar = true,
         systemPrompt = "",
