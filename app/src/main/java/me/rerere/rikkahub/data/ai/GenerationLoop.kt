@@ -1595,12 +1595,19 @@ class GenerationLoop(
         val internalMessages = buildList {
             // Conversation-level system prompt override (upstream): when the assistant
             // allows it and the conversation supplies one, it replaces the assistant prompt.
-            val effectiveSystemPrompt =
+            val effectiveBaseSystemPrompt =
                 if (assistant.allowConversationSystemPrompt && !conversationSystemPrompt.isNullOrBlank()) {
                     conversationSystemPrompt
                 } else {
                     assistant.systemPrompt
                 }
+            // The product personality is additive, so it still applies when a conversation has
+            // its own system-prompt override instead of silently disappearing in that case.
+            val personalityPrompt = MaginPersonality.fromKey(settings.maginPersonality)
+                .systemPrompt(settings.psychoroastIntensity)
+            val effectiveSystemPrompt = listOf(effectiveBaseSystemPrompt, personalityPrompt)
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n")
             val memoryPrompt = if (assistant.enableMemory) {
                 buildMemoryPrompt(memories = memories)
             } else ""

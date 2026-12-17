@@ -427,6 +427,9 @@ private fun ChatPageContent(
         !previewMode && loadingJob == null && errors.isEmpty() && !assistant.allowConversationSystemPrompt &&
         !assistant.useGradientBackground && !photoShown
     val openSetup: () -> Unit = { navController.navigate(Screen.Assistant) }
+    val updatePersonality: (String, Int) -> Unit = { key, intensity ->
+        vm.updateSettings(setting.copy(maginPersonality = key, psychoroastIntensity = intensity))
+    }
 
     val completionProviders = remember(assistant.workspaceId, conversation.workspaceCwd, workspaceRepository) {
         assistant.workspaceId?.let { workspaceId ->
@@ -711,9 +714,11 @@ private fun ChatPageContent(
                 ) {
                     if (welcome) {
                         MaginxHeader(
+                            settings = setting,
                             bigScreen = bigScreen,
                             onMenu = { scope.launch { drawerState.open() } },
                             onSettings = { navController.navigate(Screen.Account) },
+                            onSelectPersonality = updatePersonality,
                         )
                     } else if (setting.displaySetting.cleanLayout) {
                         CleanTopBarPanel(settings = setting, hazeState = hazeState) {
@@ -721,6 +726,7 @@ private fun ChatPageContent(
                                 settings = setting,
                                 conversation = conversation,
                                 turnFooters = turnFooters,
+                                onSelectPersonality = updatePersonality,
                                 drawerState = drawerState,
                                 bigScreen = bigScreen,
                                 previewMode = previewMode,
@@ -737,6 +743,7 @@ private fun ChatPageContent(
                         drawerState = drawerState,
                         hazeState = hazeState,
                         previewMode = previewMode,
+                        onSelectPersonality = updatePersonality,
                         onNewChat = {
                             navigateToChatPage(navController)
                         },
@@ -857,6 +864,7 @@ private fun TopBar(
     hazeState: HazeState,
     bigScreen: Boolean,
     previewMode: Boolean,
+    onSelectPersonality: (String, Int) -> Unit,
     onClickMenu: () -> Unit,
     onNewChat: () -> Unit,
 ) {
@@ -955,6 +963,11 @@ private fun TopBar(
             }
         },
         actions = {
+            MaginPersonalitySelector(
+                selectedKey = settings.maginPersonality,
+                psychoroastIntensity = settings.psychoroastIntensity,
+                onSelect = onSelectPersonality,
+            )
             GlassTopBarButton(
                 onClick = {
                     onClickMenu()

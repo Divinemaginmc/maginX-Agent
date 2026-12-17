@@ -70,6 +70,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.DisplaySetting
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
@@ -87,9 +88,11 @@ private val brandFont = FontFamily(
 
 @Composable
 internal fun MaginxHeader(
+    settings: Settings,
     bigScreen: Boolean,
     onMenu: () -> Unit,
     onSettings: () -> Unit,
+    onSelectPersonality: (String, Int) -> Unit,
 ) {
     CenterAlignedTopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -102,6 +105,11 @@ internal fun MaginxHeader(
         },
         title = { MaginWordmark() },
         actions = {
+            MaginPersonalitySelector(
+                selectedKey = settings.maginPersonality,
+                psychoroastIntensity = settings.psychoroastIntensity,
+                onSelect = onSelectPersonality,
+            )
             val account = me.rerere.rikkahub.maginid.AccountAppearanceStore.current.collectAsState().value
             UIAvatar(name = account?.name ?: stringResource(R.string.mx_account),
                 value = account?.avatar ?: Avatar.Dummy, fallbackImage = R.drawable.maginx_horizon,

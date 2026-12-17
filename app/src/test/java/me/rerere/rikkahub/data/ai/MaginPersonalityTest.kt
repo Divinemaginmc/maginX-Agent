@@ -1,0 +1,30 @@
+package me.rerere.rikkahub.data.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MaginPersonalityTest {
+    @Test
+    fun `unknown preference falls back to adaptive Auto`() {
+        assertEquals(MaginPersonality.AUTO, MaginPersonality.fromKey("not-a-personality"))
+        assertTrue(MaginPersonality.AUTO.systemPrompt().contains("Adapt your approach to each message"))
+    }
+
+    @Test
+    fun `fixed personalities add their selected prompt`() {
+        assertTrue(MaginPersonality.CODER.systemPrompt().contains("senior software engineer"))
+        assertTrue(MaginPersonality.LEARNING.systemPrompt().contains("patient tutor"))
+        assertTrue(MaginPersonality.STORYTELLER.systemPrompt().contains("disciplined storyteller"))
+    }
+
+    @Test
+    fun `psychoroast intensity is bounded and changes prompt guidance`() {
+        val low = MaginPersonality.PSYCHOROAST.systemPrompt(0)
+        val high = MaginPersonality.PSYCHOROAST.systemPrompt(99)
+        assertTrue(low.contains("Intensity 1/5"))
+        assertTrue(high.contains("Intensity 5/5"))
+        assertTrue(low.contains("Never diagnose"))
+        assertTrue(high.contains("never become cruel"))
+    }
+}

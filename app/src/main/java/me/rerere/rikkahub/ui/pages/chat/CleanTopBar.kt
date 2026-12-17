@@ -73,6 +73,7 @@ internal fun CleanTopBar(
     drawerState: DrawerState,
     bigScreen: Boolean,
     previewMode: Boolean,
+    onSelectPersonality: (String, Int) -> Unit,
     onClickMenu: () -> Unit,
     onNewChat: () -> Unit,
 ) {
@@ -158,6 +159,11 @@ internal fun CleanTopBar(
         },
         actions = {
             CleanTopBarButtonSize {
+                MaginPersonalitySelector(
+                    selectedKey = settings.maginPersonality,
+                    psychoroastIntensity = settings.psychoroastIntensity,
+                    onSelect = onSelectPersonality,
+                )
                 IconButton(onClick = onClickMenu, modifier = Modifier.size(CLEAN_TOP_BAR_BUTTON_DP.dp)) {
                     Icon(
                         if (previewMode) HugeIcons.Cancel01 else HugeIcons.LeftToRightListBullet,

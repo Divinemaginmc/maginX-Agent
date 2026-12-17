@@ -281,6 +281,8 @@ class SettingsStore(
 
         // AI logging
         val AI_LOG_LEVEL = stringPreferencesKey("ai_log_level")
+        val MAGIN_PERSONALITY = stringPreferencesKey("magin_personality")
+        val PSYCHOROAST_INTENSITY = intPreferencesKey("psychoroast_intensity")
 
         // 提示词注入
         val MODE_INJECTIONS = stringPreferencesKey("mode_injections")
@@ -405,6 +407,8 @@ class SettingsStore(
                 preferences[FLOATING_BALL_STYLE] = settings.floatingBallStyle.key
                 preferences[FLOATING_BALL_TUCK_STYLE] = settings.floatingBallTuckStyle.key
                 preferences[AI_LOG_LEVEL] = settings.aiLogLevel.preferenceName
+                preferences[MAGIN_PERSONALITY] = settings.maginPersonality
+                preferences[PSYCHOROAST_INTENSITY] = settings.psychoroastIntensity.coerceIn(1, 5)
                 preferences[BACKUP_REMINDER_CONFIG] = JsonInstant.encodeToString(settings.backupReminderConfig)
                 preferences[LAUNCH_COUNT] = settings.launchCount
             }
@@ -629,6 +633,8 @@ class SettingsStore(
                 floatingBallStyle = FloatingBallStyle.fromKey(preferences[FLOATING_BALL_STYLE]),
                 floatingBallTuckStyle = FloatingBallTuckStyle.fromKey(preferences[FLOATING_BALL_TUCK_STYLE]),
                 aiLogLevel = AiLogLevel.fromPreference(preferences[AI_LOG_LEVEL]),
+                maginPersonality = preferences[MAGIN_PERSONALITY] ?: "auto",
+                psychoroastIntensity = (preferences[PSYCHOROAST_INTENSITY] ?: 3).coerceIn(1, 5),
                 backupReminderConfig = preferences[BACKUP_REMINDER_CONFIG]?.let { raw ->
                     runCatching { JsonInstant.decodeFromString<BackupReminderConfig>(raw) }.getOrElse {
                         Log.w(TAG, "Failed to decode backupReminderConfig, using default", it)
@@ -1171,6 +1177,10 @@ data class Settings(
     /** Round ball only: slim edge handle (default, as before) or the ball half off-screen. */
     val floatingBallTuckStyle: FloatingBallTuckStyle = FloatingBallTuckStyle.HANDLE,
     val aiLogLevel: AiLogLevel = AiLogLevel.INFO,
+    /** Globally selected Magin X chat personality; `auto` adapts its approach message by message. */
+    val maginPersonality: String = "auto",
+    /** PSYCHOROAST-only sharpness control, clamped to 1..5. */
+    val psychoroastIntensity: Int = 3,
     /**
      * Hide error cards after 5 seconds. Off by default: the card carries the explanation a
      * non-technical user needs, and 5s is not enough to read it.
