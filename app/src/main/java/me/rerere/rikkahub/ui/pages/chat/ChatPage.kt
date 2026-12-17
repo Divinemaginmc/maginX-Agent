@@ -106,6 +106,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.pages.gettingstarted.hasConfiguredModel
+import me.rerere.rikkahub.ui.pages.gettingstarted.ShizukuFirstLaunchPrompt
 import me.rerere.rikkahub.subagent.SubAgentRegistry
 import me.rerere.rikkahub.subagent.SubAgentRun
 import me.rerere.rikkahub.subagent.SubAgentStatus
@@ -137,6 +138,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val processingStatus by vm.processingStatus.collectAsStateWithLifecycle()
     val currentChatModel by vm.currentChatModel.collectAsStateWithLifecycle()
     val errors by vm.errors.collectAsStateWithLifecycle()
+    ShizukuFirstLaunchPrompt(
+        enabled = conversation.messageNodes.isEmpty() && text.isNullOrBlank() && files.isEmpty(),
+    )
     // U4 — the sub-agent registry is not collected anywhere in the UI today, so a parent turn that
     // dispatched background work had no live signal at all. Fold it into the status line the chat
     // already shows instead of adding a second surface.

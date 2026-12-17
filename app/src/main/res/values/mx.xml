@@ -62,4 +62,23 @@
     <string name="mx_profile_name">Display name on this device</string>
     <string name="mx_profile_edit">Edit profile</string>
     <string name="mx_profile_error">Could not save your profile. Please try again.</string>
+    <string name="mx_shizuku_first_launch_title">Set up Magin X permissions</string>
+    <string name="mx_shizuku_first_launch_desc">Review the runtime permissions Magin X has requested. Shizuku can grant the checked permissions to Magin X in one batch after you authorize it. This only affects Magin X. Accessibility, notification access, overlay, usage access, and other special settings still require Android Settings.</string>
+    <string name="mx_shizuku_not_installed">Shizuku is not installed. Install it, start its service, then return here.</string>
+    <string name="mx_shizuku_not_running">Shizuku is installed but its service is not running. Open Shizuku and start the service.</string>
+    <string name="mx_shizuku_needs_authorization">Shizuku is running. Tap below to authorize Magin X, then the selected permissions will be applied.</string>
+    <string name="mx_shizuku_ready">Shizuku is ready. Review the list and grant only what you want.</string>
+    <string name="mx_shizuku_selected_count">%1$d of %2$d selected</string>
+    <string name="mx_shizuku_select_all">Select all</string>
+    <string name="mx_shizuku_select_none">Select none</string>
+    <string name="mx_shizuku_install">Get Shizuku</string>
+    <string name="mx_shizuku_start">Open Shizuku</string>
+    <string name="mx_shizuku_authorize_grant">Authorize &amp; grant selected</string>
+    <string name="mx_shizuku_grant_selected">Grant selected</string>
+    <string name="mx_shizuku_working">Working…</string>
+    <string name="mx_shizuku_not_now">Not now</string>
+    <string name="mx_shizuku_select_one">Select at least one permission.</string>
+    <string name="mx_shizuku_authorization_denied">Shizuku authorization was declined. You can try again or continue without it.</string>
+    <string name="mx_shizuku_grant_result">Granted %1$d; couldn’t grant %2$d. The remaining permissions can be reviewed in Android Settings.</string>
+    <string name="mx_shizuku_special_access_note">This batch only grants selected runtime permissions requested by Magin X. Special access and service permissions must still be enabled separately in Android Settings.</string>
 </resources>

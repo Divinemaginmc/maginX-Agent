@@ -22,4 +22,23 @@
     <string name="mx_custom_section">自定义</string>
     <string name="mx_add_custom_provider">添加自定义路由器</string>
     <string name="mx_add_custom_provider_desc">连接 9Router 或其他 OpenAI 兼容网关</string>
+    <string name="mx_shizuku_first_launch_title">设置 Magin X 权限</string>
+    <string name="mx_shizuku_first_launch_desc">请检查 Magin X 请求的运行时权限。授权 Shizuku 后，可一次性授予已勾选的权限；仅影响 Magin X。无障碍、通知读取、悬浮窗、使用情况访问等特殊权限仍需在 Android 设置中单独开启。</string>
+    <string name="mx_shizuku_not_installed">未安装 Shizuku。请先安装并启动服务，然后返回此处。</string>
+    <string name="mx_shizuku_not_running">已安装 Shizuku，但服务未运行。请打开 Shizuku 并启动服务。</string>
+    <string name="mx_shizuku_needs_authorization">Shizuku 正在运行。点击下方授权 Magin X，随后将授予已选权限。</string>
+    <string name="mx_shizuku_ready">Shizuku 已就绪。请检查列表，只授予需要的权限。</string>
+    <string name="mx_shizuku_selected_count">已选择 %1$d 项，共 %2$d 项</string>
+    <string name="mx_shizuku_select_all">全选</string>
+    <string name="mx_shizuku_select_none">全不选</string>
+    <string name="mx_shizuku_install">获取 Shizuku</string>
+    <string name="mx_shizuku_start">打开 Shizuku</string>
+    <string name="mx_shizuku_authorize_grant">授权并授予所选项</string>
+    <string name="mx_shizuku_grant_selected">授予所选权限</string>
+    <string name="mx_shizuku_working">处理中…</string>
+    <string name="mx_shizuku_not_now">暂不</string>
+    <string name="mx_shizuku_select_one">请至少选择一项权限。</string>
+    <string name="mx_shizuku_authorization_denied">Shizuku 授权已拒绝。你可以重试或暂时跳过。</string>
+    <string name="mx_shizuku_grant_result">已授予 %1$d 项；%2$d 项未能授予。剩余权限可在 Android 设置中查看。</string>
+    <string name="mx_shizuku_special_access_note">此操作仅授予 Magin X 请求的已选运行时权限。特殊访问和服务权限仍需在 Android 设置中单独开启。</string>
 </resources>
