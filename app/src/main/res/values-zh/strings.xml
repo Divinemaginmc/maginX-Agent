@@ -1085,8 +1085,8 @@
   <string name="setting_page_font_display_settings">字体</string>
   <string name="setting_page_model_and_services">模型与服务</string>
   <string name="setting_page_no_share_app">找不到分享应用</string>
-  <string name="setting_page_providers">提供商</string>
-  <string name="setting_page_providers_desc">配置AI提供商</string>
+  <string name="setting_page_providers">连接</string>
+  <string name="setting_page_providers_desc">选择 Magin X 自动模式、免密模型，或连接自己的 AI 路由器</string>
   <string name="setting_page_request_logs">请求日志</string>
   <string name="setting_page_request_logs_desc">查看 HTTP 请求日志</string>
   <string name="setting_page_search_add_provider">添加提供商</string>

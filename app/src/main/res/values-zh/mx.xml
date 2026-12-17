@@ -1,0 +1,25 @@
+<resources>
+    <string name="mx_connect_title">连接</string>
+    <string name="mx_connect_intro">MAGIN X 会为每条消息自动选择最快的引擎。保持自动模式，或连接你自己的 AI 路由器。</string>
+    <string name="mx_check_connection">检查连接</string>
+    <string name="mx_connect_engine_label">引擎</string>
+    <string name="mx_connect_auto">自动（推荐）</string>
+    <string name="mx_connect_auto_desc">优先使用最快可用引擎，并自动故障切换</string>
+    <string name="mx_connect_router">你的路由器</string>
+    <string name="mx_connect_router_empty">尚未设置 · 点击连接 9Router</string>
+    <string name="mx_connect_router_ready">已连接 · 点击切换到你的路由器</string>
+    <string name="mx_connect_own_router">你的 AI 路由器</string>
+    <string name="mx_connect_9router_desc">在此手机（Termux）或你的电脑（Tailscale）上使用 9Router</string>
+    <string name="mx_connect_9router_ready">已连接 · 9Router 已就绪</string>
+    <string name="mx_connect_router_dialog_title">连接你的 AI 路由器</string>
+    <string name="mx_connect_router_action">连接路由器</string>
+    <string name="mx_connect_checking">正在检查连接…</string>
+    <string name="mx_connect_success">已连接 · Magin X 收到回复</string>
+    <string name="mx_connect_failed">连接失败：%1$s</string>
+    <string name="mx_connect_no_model">尚未选择聊天模型。</string>
+    <string name="mx_providers_section">Magin X 服务商</string>
+    <string name="mx_keyless_section">免密</string>
+    <string name="mx_custom_section">自定义</string>
+    <string name="mx_add_custom_provider">添加自定义路由器</string>
+    <string name="mx_add_custom_provider_desc">连接 9Router 或其他 OpenAI 兼容网关</string>
+</resources>
