@@ -244,7 +244,7 @@ jobs:
             echo "fast lane: -PskipLintVital"
             FLAGS="-PskipLintVital"
           fi
-          ./gradlew :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest $FLAGS --stacktrace
+          bash .github/scripts/gradle-check.sh :app:assemblePure :app:testPureUnitTest :ai:testDebugUnitTest $FLAGS
 
       - name: Show pure APK sizes
         if: env.TEST_APK != 'true'
