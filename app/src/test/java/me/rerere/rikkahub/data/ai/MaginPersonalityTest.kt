@@ -16,7 +16,7 @@ class MaginPersonalityTest {
     @Test
     fun `every personality preserves MaginX Agent product identity`() {
         MaginPersonality.entries.forEach { personality ->
-            val prompt = personality.systemPrompt()
+            val prompt = personality.systemPrompt().normalizeWhitespace()
             assertTrue(prompt.contains("You are MaginX Agent"))
             assertTrue(prompt.contains("Do not substitute an underlying model or provider name"))
         }
@@ -42,7 +42,7 @@ class MaginPersonalityTest {
 
     @Test
     fun `core identity stays above personality styles and describes honest practical behavior`() {
-        val prompt = MaginPersonality.CODER.systemPrompt()
+        val prompt = MaginPersonality.CODER.systemPrompt().normalizeWhitespace()
         assertTrue(prompt.startsWith("# MAGIN X — CORE IDENTITY"))
         assertTrue(prompt.contains("warm, curious, direct, practical"))
         assertTrue(prompt.contains("Do not say you used a tool or completed an action unless that actually happened"))
@@ -90,3 +90,5 @@ class MaginPersonalityTest {
         assertTrue(prompt.endsWith("Keep their autonomy and safety central."))
     }
 }
+
+private fun String.normalizeWhitespace(): String = replace(Regex("\\s+"), " ")
