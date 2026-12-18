@@ -85,7 +85,7 @@ class ChatVM(
     var agentMode by mutableStateOf(true)
         private set
 
-    fun setAgentMode(enabled: Boolean) {
+    fun updateAgentMode(enabled: Boolean) {
         agentMode = enabled
     }
 

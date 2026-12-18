@@ -485,7 +485,7 @@ private fun ChatPageContent(
                     },
                     newChat = conversation.messageNodes.isEmpty(),
                     agentMode = vm.agentMode,
-                    onAgentModeChange = vm::setAgentMode,
+                    onAgentModeChange = vm::updateAgentMode,
                     voiceState = voiceState,
                     onStopVoiceMode = vm.voiceSession::stop,
                     state = inputState,
