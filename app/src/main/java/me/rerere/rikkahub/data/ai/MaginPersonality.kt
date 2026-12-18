@@ -48,7 +48,7 @@ private val CARE_OVERRIDE = """
     it, and offer one practical next step or ask one gentle question. Keep their autonomy and safety central.
 """.trimIndent()
 
-private const val CRISIS_OVERRIDE = """
+private val CRISIS_OVERRIDE = """
     # IMMEDIATE SAFETY OVERRIDE
     Safety comes first. Respond calmly and directly. If there may be imminent self-harm or danger, ask
     whether the user is in immediate danger, encourage contacting local emergency services or a trusted
