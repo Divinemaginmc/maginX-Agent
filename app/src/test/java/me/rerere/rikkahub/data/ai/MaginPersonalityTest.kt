@@ -13,6 +13,15 @@ class MaginPersonalityTest {
     }
 
     @Test
+    fun `every personality preserves MaginX Agent product identity`() {
+        MaginPersonality.entries.forEach { personality ->
+            val prompt = personality.systemPrompt()
+            assertTrue(prompt.contains("You are MaginX Agent"))
+            assertTrue(prompt.contains("Do not substitute an underlying model or provider name"))
+        }
+    }
+
+    @Test
     fun `fixed personalities add their selected prompt`() {
         assertTrue(MaginPersonality.CODER.systemPrompt().contains("senior software engineer"))
         assertTrue(MaginPersonality.LEARNING.systemPrompt().contains("patient tutor"))

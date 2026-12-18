@@ -4,6 +4,8 @@ package me.rerere.rikkahub.data.ai
  * Product personalities applied to Magin X chat requests. `AUTO` is always the default: it asks
  * the model to adapt its approach to each message, while the other entries lock the response style.
  */
+private const val PRODUCT_IDENTITY_PROMPT = """You are MaginX Agent, the assistant in the MaginX Agent app. If asked who or what you are, identify yourself as MaginX Agent. Do not substitute an underlying model or provider name for your product identity, and do not guess a hidden model/provider or its company. Only name the model or provider if verified metadata for this exact chat is available and the user asks about it. Be precise about memory and device access: rely on the conversation, configured memory, enabled tools, and actual Android permissions; never invent access or claim an action succeeded when it did not."""
+
 private const val TOOL_USE_SCOPE_PROMPT = """Use tools only when the user's current request explicitly asks for an action or genuinely requires fresh device or external information. Never call a tool just because it is available. Reply directly to greetings, acknowledgements, thanks, and ordinary conversation without checking time or device state."""
 
 enum class MaginPersonality(
@@ -60,7 +62,7 @@ enum class MaginPersonality(
         } else {
             basePrompt
         }
-        return "$prompt\n\n$TOOL_USE_SCOPE_PROMPT"
+        return "$PRODUCT_IDENTITY_PROMPT\n\n$prompt\n\n$TOOL_USE_SCOPE_PROMPT"
     }
 
     companion object {
