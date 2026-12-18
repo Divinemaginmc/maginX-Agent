@@ -10,7 +10,9 @@ package me.rerere.rikkahub.data.ai
  * themselves and flushed to the app's cold-memory playbook at the end of the turn
  * (`ChatService.flushAutomationPlaybook`). The model only ever has to *read* the result.
  *
- * Bounded and per-turn: [reset] at the start of a generation, [drain] at the end. When the model
+ * Bounded and per-turn: [reset] at the start of a generation, [drain] at the end. A package is
+ * returned only after at least one automation action succeeded; failed selectors are retained as
+ * diagnostics only alongside a successful action, never as a learned route on their own. When the model
  * *does* want to add prose to the playbook it still can, with `memory_write`; the two live in
  * separate parts of the file (see `AppPlaybookFile`).
  *
@@ -31,6 +33,7 @@ object AutomationRecorder {
 
     private class Log {
         val lines = LinkedHashSet<String>()
+        var hasSuccessfulAction: Boolean = false
     }
 
     private val logs = java.util.concurrent.ConcurrentHashMap<String, Log>()
@@ -40,11 +43,12 @@ object AutomationRecorder {
         logs.clear()
     }
 
-    private fun add(packageName: String, line: String) {
+    private fun add(packageName: String, line: String, successfulAction: Boolean = false) {
         if (packageName.isBlank()) return
         val log = logs.computeIfAbsent(packageName) { Log() }
         synchronized(log) {
             log.lines.add(line)
+            if (successfulAction) log.hasSuccessfulAction = true
             while (log.lines.size > MAX_LINES_PER_PACKAGE) {
                 val oldest = log.lines.first()
                 log.lines.remove(oldest)
@@ -71,7 +75,11 @@ object AutomationRecorder {
     ) {
         val where = screen?.substringAfterLast('.')?.takeIf { it.isNotBlank() } ?: "?"
         val what = if (selector.isNullOrBlank()) action else "$action $selector"
-        add(packageName, "- $where｜$what｜${if (ok) "ok" else "miss"}")
+        add(
+            packageName,
+            "- $where｜$what｜${if (ok) "ok" else "miss"}",
+            successfulAction = ok,
+        )
     }
 
     /** A compact label for a `by` + `value` selector, or null when there is nothing to record. */
@@ -99,8 +107,12 @@ object AutomationRecorder {
     /** Returns every app observed this turn and clears the recorder, so a flush cannot repeat. */
     fun drain(): List<Snapshot> {
         val snapshot = logs.entries.mapNotNull { (packageName, log) ->
-            val lines = synchronized(log) { log.lines.toList() }
-            if (lines.isEmpty()) null else Snapshot(packageName, lines)
+            val (lines, hasSuccessfulAction) = synchronized(log) {
+                log.lines.toList() to log.hasSuccessfulAction
+            }
+            // Keep misses as useful route diagnostics, but never persist a failed-only attempt or
+            // an app launch by itself as if it were something the agent successfully learned.
+            if (lines.isEmpty() || !hasSuccessfulAction) null else Snapshot(packageName, lines)
         }
         logs.clear()
         return snapshot

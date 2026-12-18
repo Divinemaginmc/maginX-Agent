@@ -150,9 +150,10 @@
   <string name="assistant_page_context_reminder_threshold_desc">When the estimated context reaches this share of the model window, a &lt;context_reminder&gt; is injected so the model can decide whether to compact before automatic compaction kicks in. Keep it below the compaction threshold.</string>
   <string name="assistant_page_context_reminder_threshold_value">%1$d%%</string>
   <string name="assistant_page_cold_memory">Cold memory (Markdown)</string>
-  <string name="assistant_page_cold_memory_desc">Adds memory_index / memory_read / memory_write tools that work on a folder of Markdown files inside the bound workspace. Unlike the records above, these documents stay on disk and are pulled in on demand, so a large knowledge base costs nothing until it is read. Off by default.</string>
+  <string name="assistant_page_cold_memory_desc">Adds memory_index / memory_read / memory_write tools for Markdown files in the bound workspace. When enabled, Magin X also saves successful screen-automation selectors in per-app playbooks and recalls them when you use those apps again. It records control labels and outcomes, never typed message bodies or passwords. Off by default.</string>
   <string name="assistant_page_cold_memory_no_workspace">No workspace bound</string>
-  <string name="assistant_page_cold_memory_no_workspace_desc">Bind a workspace on the Basic settings page first. Cold memory lives inside a workspace folder.</string>
+  <string name="assistant_page_cold_memory_no_workspace_desc">Cold memory is on, but app-learning cannot save or recall anything until this assistant has a workspace. Choose one here; if the list is empty, create a workspace in Basic settings.</string>
+  <string name="assistant_page_cold_memory_choose_workspace">Choose workspace</string>
   <string name="assistant_page_cold_memory_dir">Knowledge base folder</string>
   <string name="assistant_page_cold_memory_dir_unset">Not selected</string>
   <string name="assistant_page_tool_surface_mode">Progressive MCP tool catalog</string>

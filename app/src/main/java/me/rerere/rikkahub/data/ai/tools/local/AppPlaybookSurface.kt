@@ -81,8 +81,13 @@ internal fun JsonObjectBuilder.putAppPlaybook(surface: AppPlaybookSurface) {
             put("app_playbook", surface.content)
             put(
                 "app_playbook_note",
-                "A stored note on how to drive this app (from cold memory). Apply it. Only " +
-                    "memory_read the file if you need the part this clipped.",
+                "A stored app-navigation playbook from cold memory. Treat it as a helpful route " +
+                    "hint, not a macro: inspect the live screen, reuse selectors only when they still " +
+                    "match, and adapt if the app has changed. Never replay stale node IDs or raw " +
+                    "coordinates. After completing a useful new task, add a short reusable route to " +
+                    "the prose section if needed; preserve the host-managed observation block and " +
+                    "leave message bodies, passwords, and one-time values out. Only memory_read " +
+                    "the file if you need the part this clipped.",
             )
         }
         is AppPlaybookSurface.Missing -> {
@@ -90,9 +95,13 @@ internal fun JsonObjectBuilder.putAppPlaybook(surface: AppPlaybookSurface) {
             put("app_playbook_missing", true)
             put(
                 "app_playbook_hint",
-                "No playbook for this app yet. If you end up automating it, memory_write " +
-                    "\"${surface.fileName}\" before you finish — the entry points, the selectors " +
-                    "that resolved, and any dialogs or traps — so the next run is cheaper.",
+                "No playbook for this app yet. The host records successful selectors automatically. " +
+                    "After you have actually completed the user's app task, memory_write " +
+                    "\"${surface.fileName}\" with a concise reusable route: stable entry point, " +
+                    "task-relevant screen labels, and how to verify the destination. Include useful " +
+                    "failed alternatives only when they teach something. Do not save typed message " +
+                    "bodies, passwords, or one-time values; describe text entry as coming from the " +
+                    "current user request. On later runs, verify every step against the live screen.",
             )
         }
     }
