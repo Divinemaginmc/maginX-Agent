@@ -1603,8 +1603,8 @@ class GenerationLoop(
                 }
             // The product personality is additive, so it still applies when a conversation has
             // its own system-prompt override instead of silently disappearing in that case.
-            val personalityPrompt = MaginPersonality.fromKey(settings.maginPersonality)
-                .systemPrompt(settings.psychoroastIntensity)
+            val personality = MaginPersonality.fromKey(settings.maginPersonality)
+            val personalityPrompt = personality.systemPrompt(settings.psychoroastIntensity)
             val effectiveSystemPrompt = listOf(effectiveBaseSystemPrompt, personalityPrompt)
                 .filter { it.isNotBlank() }
                 .joinToString("\n\n")
@@ -1615,15 +1615,21 @@ class GenerationLoop(
                 buildRecentChatsPrompt(assistant, conversationRepo)
             } else ""
             val toolPrompts = tools.map { tool -> tool.systemPrompt(model, messages) }
-            // Split into stable (assistant + tools) and volatile (memory + recent chats +
-            // addendum) so prompt caching survives memory injection: the stable part is the
-            // cached prefix, the volatile part sits after it. See SystemPromptBuilder.
+            val latestUserMessage = messages.asReversed()
+                .firstOrNull { it.role == MessageRole.USER }
+                ?.parts.orEmpty()
+                .filterIsInstance<UIMessagePart.Text>()
+                .joinToString("\n") { it.text }
+            // Keep memory, recent chats, the per-call addendum, and final personality safety
+            // boundary volatile. This preserves a stable cached prefix while keeping the boundary
+            // after user-controlled and retrieved content. See SystemPromptBuilder.
             val (stableSystem, volatileSystem) = systemPromptBuilder.buildSections(
                 assistantPrompt = effectiveSystemPrompt,
                 memoryPrompt = memoryPrompt,
                 recentChatsPrompt = recentChatsPrompt,
                 toolPrompts = toolPrompts,
                 systemAddendum = systemAddendum,
+                personalityOverridePrompt = MaginPersonality.priorityPrompt(latestUserMessage),
             )
             val systemParts = buildList {
                 if (stableSystem.isNotBlank()) add(UIMessagePart.Text(stableSystem))
@@ -1676,7 +1682,7 @@ class GenerationLoop(
         val publicGateway = provider is ProviderSetting.OpenAI && KeylessGateway.from(provider) != null
         val params = TextGenerationParams(
             model = model,
-            temperature = assistant.temperature,
+            temperature = MaginPersonality.fromKey(settings.maginPersonality).temperature(assistant.temperature),
             topP = assistant.topP,
             maxTokens = assistant.maxTokens,
             // Auto-retry is forced on: retrying a transient network failure is strictly better

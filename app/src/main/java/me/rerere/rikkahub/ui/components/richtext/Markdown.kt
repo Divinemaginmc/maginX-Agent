@@ -370,10 +370,16 @@ private fun MarkdownNode(
 
         // 标题
         MarkdownElementTypes.ATX_1, MarkdownElementTypes.ATX_2, MarkdownElementTypes.ATX_3, MarkdownElementTypes.ATX_4, MarkdownElementTypes.ATX_5, MarkdownElementTypes.ATX_6 -> {
+            val headingColor = when (node.type) {
+                MarkdownElementTypes.ATX_1 -> MaterialTheme.colorScheme.primary
+                MarkdownElementTypes.ATX_2 -> MaterialTheme.colorScheme.secondary
+                MarkdownElementTypes.ATX_3 -> MaterialTheme.colorScheme.tertiary
+                else -> LocalContentColor.current
+            }
             val style = HeaderStyle.fromMarkdownType(
                 type = node.type,
                 fontSizeRatio = LocalSettings.current.displaySetting.fontSizeRatio,
-            )
+            ).copy(color = headingColor)
             val headingPadding = HeaderStyle.verticalPadding(node.type)
             ProvideTextStyle(value = LocalTextStyle.current.merge(style)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -535,9 +541,14 @@ private fun MarkdownNode(
                     model = imageUrl,
                     contentDescription = altText,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .widthIn(min = 120.dp)
-                        .heightIn(min = 120.dp),
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 360.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(12.dp),
+                        ),
                 )
             }
         }

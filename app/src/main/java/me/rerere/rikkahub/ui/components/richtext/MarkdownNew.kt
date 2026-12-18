@@ -405,10 +405,16 @@ private fun HtmlParagraphContent(
 @Composable
 private fun HtmlHeading(element: Element, onClickCitation: (String) -> Unit) {
     val level = element.tagName().removePrefix("h").toIntOrNull() ?: 1
+    val headingColor = when (level) {
+        1 -> MaterialTheme.colorScheme.primary
+        2 -> MaterialTheme.colorScheme.secondary
+        3 -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     val headingStyle = HeaderStyle.fromLevel(
         level = level,
         fontSizeRatio = LocalSettings.current.displaySetting.fontSizeRatio,
-    )
+    ).copy(color = headingColor)
     val verticalPadding = HeaderStyle.verticalPadding(level)
     ProvideTextStyle(LocalTextStyle.current.merge(headingStyle)) {
         Box(modifier = Modifier.padding(vertical = verticalPadding)) {
@@ -783,9 +789,9 @@ private fun HtmlInlineAsComposable(node: Node, onClickCitation: (String) -> Unit
                             model = src,
                             contentDescription = alt.takeIf { it.isNotEmpty() },
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .widthIn(min = 120.dp)
-                                .heightIn(min = 120.dp),
+                                .fillMaxWidth()
+                                .heightIn(min = 120.dp, max = 360.dp)
+                                .clip(RoundedCornerShape(12.dp)),
                         )
                     }
                 }

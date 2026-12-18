@@ -81,11 +81,19 @@ class ChatVM(
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
+    /** Composer mode applies to newly queued text and voice turns; existing behavior defaults to Agent. */
+    var agentMode by mutableStateOf(true)
+        private set
+
+    fun setAgentMode(enabled: Boolean) {
+        agentMode = enabled
+    }
+
     // The share belongs to this back-stack entry, not each recomposition after setup.
     var appliedShare: Pair<String?, List<android.net.Uri>>? = null
 
     val voiceSession = VoiceSessionController(viewModelScope, context::getString) {
-        chatService.enqueueVoiceMessage(_conversationId, it)
+        chatService.enqueueVoiceMessage(_conversationId, it, useTools = agentMode)
     }
 
     // 异步任务 (从ChatService获取，响应式)
@@ -301,10 +309,14 @@ class ChatVM(
      * @param content 消息内容
      * @param answer 是否触发消息生成，如果为false，则仅添加消息到消息列表中
      */
-    fun handleMessageSend(content: List<UIMessagePart>,answer: Boolean = true) {
+    fun handleMessageSend(
+        content: List<UIMessagePart>,
+        answer: Boolean = true,
+        useTools: Boolean = agentMode,
+    ) {
         if (content.isEmptyInputMessage()) return
 
-        chatService.sendMessage(_conversationId, content, answer)
+        chatService.sendMessage(_conversationId, content, answer, useTools = useTools)
     }
 
     /**

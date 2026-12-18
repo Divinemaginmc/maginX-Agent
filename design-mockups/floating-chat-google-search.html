@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>MaginX Agent · Floating chat redesign</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0b0d12;
+      --ink: #f4f5f7;
+      --muted: #a4aab5;
+      --panel: #17191f;
+      --panel-raised: #22252d;
+      --panel-line: #383c46;
+      --accent: #a8c7fa;
+      --accent-ink: #10243f;
+      --user: #303d59;
+      --user-ink: #f1f5ff;
+      --backdrop: #5b6474;
+      --icon-bg: #e9eefc;
+      --shadow: 0 28px 90px #0009;
+      --soft-shadow: 0 8px 26px #0005;
+      --floating-text-shadow: 0 1px 3px #000d, 0 2px 9px #000a;
+      --text-pad: #111319f5;
+      --text-pad-line: #ffffff26;
+    }
+    [data-theme="light"] {
+      color-scheme: light;
+      --page: #eef1f6;
+      --ink: #1b1c1f;
+      --muted: #5f6368;
+      --panel: #fbfcff;
+      --panel-raised: #eef2f9;
+      --panel-line: #d9dfe9;
+      --accent: #0b57d0;
+      --accent-ink: #fff;
+      --user: #d9e6ff;
+      --user-ink: #16325d;
+      --backdrop: #8d9aad;
+      --icon-bg: #dbe7fb;
+      --shadow: 0 28px 90px #26344940;
+      --soft-shadow: 0 8px 26px #26344920;
+      --floating-text-shadow: 0 1px 4px #fff, 0 2px 9px #fff9;
+      --text-pad: #fffffff5;
+      --text-pad-line: #1b1c1f24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--ink);
+      font: 15px/1.45 Inter, Roboto, "Google Sans", system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+      transition: background .2s, color .2s;
+    }
+    .board { width: min(100%, 950px); display: grid; grid-template-columns: minmax(260px, 340px) minmax(280px, 1fr); gap: 34px; align-items: center; }
+    .notes { padding: 20px 0; }
+    .eyebrow { color: var(--accent); font-weight: 750; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.08; letter-spacing: -.04em; margin: 12px 0; }
+    .lead { color: var(--muted); font-size: 16px; max-width: 37ch; }
+    .specs { display: grid; gap: 12px; margin: 26px 0; padding: 0; list-style: none; }
+    .specs li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; color: var(--muted); }
+    .specs b { color: var(--ink); font-weight: 650; }
+    .check { color: var(--accent); font-size: 18px; line-height: 1.2; }
+    .theme-switch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--panel-line); border-radius: 999px; background: var(--panel); }
+    .theme-switch button { border: 0; color: var(--muted); background: transparent; padding: 8px 13px; border-radius: 999px; font: inherit; cursor: pointer; }
+    .theme-switch button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
+    .device-wrap { display: grid; place-items: center; }
+    .device {
+      width: min(100%, 390px);
+      aspect-ratio: 390 / 844;
+      position: relative;
+      overflow: hidden;
+      border: 8px solid #090a0d;
+      border-radius: 42px;
+      background: linear-gradient(155deg, #7892b7 0%, #667d88 39%, #baa889 65%, #5f816e 100%);
+      box-shadow: var(--shadow);
+      isolation: isolate;
+    }
+    .wallpaper {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse at 14% 10%, #5f83b5bb, transparent 42%),
+        radial-gradient(ellipse at 92% 21%, #d5a390a8, transparent 40%),
+        radial-gradient(ellipse at 76% 92%, #588f78c9, transparent 46%),
+        linear-gradient(145deg, #303c54, #9b9a91 52%, #345746);
+      z-index: -2;
+    }
+    .status { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; color: #fff; text-shadow: 0 1px 6px #0008; font-weight: 700; font-size: 12px; }
+    .status-icons { letter-spacing: .12em; }
+    .home { position: absolute; inset: 48px 18px 80px; display: grid; grid-template-columns: repeat(4,1fr); align-content: space-between; gap: 16px 12px; opacity: .92; }
+    .app-icon { display: grid; justify-items: center; gap: 6px; color: #fff; text-shadow: 0 1px 4px #000b; font-size: 9px; }
+    .app-icon .tile { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; color: #18304c; font-size: 21px; font-weight: 800; background: linear-gradient(145deg, #f5f8ff, #cbd9ee); box-shadow: 0 4px 10px #0003; }
+    .app-icon:nth-child(3n) .tile { background: linear-gradient(145deg,#ffdd82,#f18b59); }
+    .app-icon:nth-child(4n) .tile { background: linear-gradient(145deg,#8fe4c4,#4c9c94); }
+    .sheet {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: 76%;
+      min-height: 490px;
+      max-height: 700px;
+      display: flex; flex-direction: column;
+      color: var(--ink); background: transparent;
+      border: 0;
+      border-bottom: 0;
+      border-radius: 30px 30px 0 0;
+      box-shadow: none;
+      overflow: hidden;
+    }
+    .handle-zone { height: 24px; flex: 0 0 24px; display: grid; place-items: center; }
+    .handle { width: 34px; height: 4px; border-radius: 99px; background: var(--muted); opacity: .62; }
+    .sheet-header { min-height: 62px; display: flex; align-items: center; gap: 12px; padding: 0 18px 12px; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #082142; font-weight: 850; background: radial-gradient(circle at 35% 30%, #fff 0 5%, #b3d4ff 6% 19%, #4582ff 20% 56%, #112e68 65%); box-shadow: 0 2px 12px #397eff55; }
+    .title-wrap { min-width: 0; flex: 1; padding: 5px 10px; border-radius: 13px; background: var(--text-pad); border: 1px solid var(--text-pad-line); }
+    .title { display: block; font-size: 15px; font-weight: 720; letter-spacing: -.01em; text-shadow: var(--floating-text-shadow); }
+    .subtitle { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; text-shadow: var(--floating-text-shadow); }
+    .icon-button { border: 0; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: transparent; cursor: pointer; font-size: 19px; text-shadow: var(--floating-text-shadow); }
+    .icon-button:hover { background: var(--panel-raised); }
+    .menu-wrap { position: relative; }
+    .menu { position: absolute; z-index: 5; top: 43px; right: 0; min-width: 175px; display: none; padding: 6px; border: 1px solid var(--panel-line); border-radius: 16px; background: var(--panel); box-shadow: var(--soft-shadow); }
+    .menu.open { display: grid; }
+    .menu button { border: 0; text-align: left; border-radius: 10px; background: transparent; color: var(--ink); padding: 10px; font: inherit; cursor: pointer; }
+    .menu button:hover { background: var(--panel-raised); }
+    .messages { flex: 1; min-height: 0; overflow: auto; padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 15px; }
+    .request { align-self: flex-end; max-width: 83%; border: 1px solid var(--text-pad-line); border-radius: 20px 20px 6px 20px; padding: 10px 14px; color: var(--ink); background: var(--text-pad); text-align: left; }
+    .assistant-row { display: flex; align-items: flex-start; gap: 10px; }
+    .assistant-row .brand-mark { width: 25px; height: 25px; flex: 0 0 25px; font-size: 12px; margin-top: 2px; }
+    .answer { max-width: 100%; color: var(--ink); font-size: 14px; line-height: 1.55; padding: 11px 14px; border-radius: 6px 18px 18px 18px; border: 1px solid var(--text-pad-line); background: var(--text-pad); }
+    .answer p { margin: 0 0 10px; }
+    .answer p:last-child { margin-bottom: 0; }
+    .tool-event { margin: -4px 0 -3px 35px; padding: 6px 10px; width: fit-content; display: flex; align-items: center; gap: 8px; border: 1px solid var(--text-pad-line); border-radius: 12px; color: var(--ink); background: var(--text-pad); font-size: 11px; }
+    .tool-dot { width: 7px; height: 7px; background: #54bd86; border-radius: 50%; }
+    .composer { border-top: 0; padding: 12px 14px 8px; }
+    .compose-row { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 5px 6px; border: 1px solid var(--panel-line); border-radius: 28px; background: var(--panel-raised); }
+    .plus { flex: 0 0 auto; width: 38px; height: 38px; border: 0; border-radius: 50%; color: var(--ink); background: transparent; font-size: 24px; cursor: pointer; }
+    .placeholder { flex: 1; color: var(--muted); font-size: 14px; }
+    .mic { width: 38px; height: 38px; flex: 0 0 auto; border: 0; border-radius: 50%; color: var(--ink); background: transparent; font-size: 17px; cursor: pointer; }
+    .send { display: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 18px; cursor: pointer; }
+    .safe-area { height: 20px; display: grid; place-items: center; }
+    .gesture { width: 104px; height: 4px; border-radius: 99px; background: var(--ink); opacity: .55; }
+    .snack { position: absolute; bottom: 94px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #30343c; color: #fff; padding: 9px 13px; border-radius: 99px; font-size: 12px; display: none; z-index: 8; }
+    .snack.show { display: block; }
+    @media (max-width: 720px) {
+      body { padding: 0; display: block; }
+      .board { width: 100%; display: block; }
+      .notes { display: none; }
+      .device-wrap { min-height: 100dvh; }
+      .device { width: min(100vw, 420px); height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; }
+      .sheet { min-height: min(490px, 65dvh); height: 76dvh; }
+      .home { inset: 58px 18px 82px; }
+    }
+    @media (max-height: 700px) and (min-width: 721px) {
+      .device { height: min(90vh, 820px); width: auto; aspect-ratio: 390 / 844; }
+      .sheet { min-height: 410px; height: 76%; }
+      .messages { gap: 10px; padding-top: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="board">
+    <section class="notes" aria-label="Mockup direction">
+      <div class="eyebrow">Floating chat · concept 01</div>
+      <h1>Search-simple.<br>Chat-clear.</h1>
+      <p class="lead">A Google Search–inspired floating chat for MaginX Agent. Only the composer gets a solid surface; the title and conversation float directly over the app behind it.</p>
+      <ul class="specs">
+        <li><span class="check">✓</span><span><b>Bottom sheet</b><br>Rises from the bottom with a familiar grab handle.</span></li>
+        <li><span class="check">✓</span><span><b>Transparent chat canvas</b><br>Only the composer bar is opaque; header and conversation float over the current app.</span></li>
+        <li><span class="check">✓</span><span><b>Minimal header</b><br>MaginX Agent identity, overflow for secondary actions.</span></li>
+        <li><span class="check">✓</span><span><b>Tools only when used</b><br>A quiet event row replaces the permanent tool count.</span></li>
+        <li><span class="check">✓</span><span><b>Always-on Contrast Guard</b><br>Compact theme-aware backing sits only behind text blocks—no screen capture or extra permission.</span></li>
+        <li><span class="check">✓</span><span><b>Theme adaptive</b><br>Preview the same layout in light and dark.</span></li>
+      </ul>
+      <div class="theme-switch" aria-label="Preview theme">
+        <button type="button" data-set-theme="dark" aria-pressed="true">Dark</button>
+        <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+      </div>
+    </section>
+    <section class="device-wrap" aria-label="Floating chat mockup">
+      <div class="device">
+        <div class="wallpaper"></div>
+        <div class="status"><span>14:09&nbsp; ◉ ▣</span><span class="status-icons">◒ &nbsp;◖ &nbsp;⌁ &nbsp;▰</span></div>
+        <div class="home" aria-hidden="true">
+          <div class="app-icon"><span class="tile">P</span><span>Photos</span></div>
+          <div class="app-icon"><span class="tile">◉</span><span>Browser</span></div>
+          <div class="app-icon"><span class="tile">✦</span><span>Assistant</span></div>
+          <div class="app-icon"><span class="tile">▤</span><span>Files</span></div>
+          <div class="app-icon"><span class="tile">♫</span><span>Music</span></div>
+          <div class="app-icon"><span class="tile">✉</span><span>Mail</span></div>
+          <div class="app-icon"><span class="tile">⌂</span><span>Home</span></div>
+          <div class="app-icon"><span class="tile">⚙</span><span>Settings</span></div>
+          <div class="app-icon"><span class="tile">◌</span><span>Wallet</span></div>
+          <div class="app-icon"><span class="tile">▣</span><span>Camera</span></div>
+          <div class="app-icon"><span class="tile">A</span><span>Store</span></div>
+          <div class="app-icon"><span class="tile">⌕</span><span>Search</span></div>
+        </div>
+        <section class="sheet" aria-label="MaginX Agent chat">
+          <div class="handle-zone"><div class="handle"></div></div>
+          <header class="sheet-header">
+            <div class="brand-mark" aria-hidden="true">M</div>
+            <div class="title-wrap"><span class="title">MaginX Agent</span><span class="subtitle">Auto · ready when you are</span></div>
+            <div class="menu-wrap">
+              <button class="icon-button" id="menuButton" aria-label="More actions" aria-expanded="false">⋮</button>
+              <div class="menu" id="menu">
+                <button type="button" data-action="New chat">＋ &nbsp; New chat</button>
+                <button type="button" data-action="Open full chat">↗ &nbsp; Open full chat</button>
+                <button type="button" data-action="Close panel">× &nbsp; Close panel</button>
+              </div>
+            </div>
+          </header>
+          <div class="messages" id="messages">
+            <div class="request">What are you seeing on my screen?</div>
+            <div class="tool-event"><span class="tool-dot"></span><span>Screen read · completed</span></div>
+            <div class="assistant-row">
+              <div class="brand-mark" aria-hidden="true">M</div>
+              <div class="answer">
+                <p>The browser is open to APKVision’s games catalog. I can see the page heading and a list of game titles.</p>
+                <p>Want me to look for a particular game?</p>
+              </div>
+            </div>
+          </div>
+          <footer class="composer">
+            <div class="compose-row">
+              <button class="plus" aria-label="Add attachment">＋</button>
+              <span class="placeholder" id="placeholder">Message MaginX Agent</span>
+              <button class="mic" id="micButton" aria-label="Voice input">♩</button>
+              <button class="send" id="sendButton" aria-label="Send message">↑</button>
+            </div>
+          </footer>
+          <div class="safe-area"><div class="gesture"></div></div>
+        </section>
+        <div class="snack" id="snack" role="status"></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const root = document.documentElement;
+    document.querySelectorAll('[data-set-theme]').forEach((button) => {
+      button.addEventListener('click', () => {
+        root.dataset.theme = button.dataset.setTheme;
+        document.querySelectorAll('[data-set-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      });
+    });
+    const menuButton = document.querySelector('#menuButton');
+    const menu = document.querySelector('#menu');
+    menuButton.addEventListener('click', () => {
+      menu.classList.toggle('open');
+      menuButton.setAttribute('aria-expanded', String(menu.classList.contains('open')));
+    });
+    const snack = document.querySelector('#snack');
+    document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => {
+      snack.textContent = `${button.dataset.action} · mockup control`;
+      snack.classList.add('show'); menu.classList.remove('open');
+      menuButton.setAttribute('aria-expanded', 'false');
+      setTimeout(() => snack.classList.remove('show'), 1600);
+    }));
+    const placeholder = document.querySelector('#placeholder');
+    const mic = document.querySelector('#micButton');
+    const send = document.querySelector('#sendButton');
+    document.querySelector('.compose-row').addEventListener('click', () => {
+      if (placeholder.isContentEditable) return;
+      placeholder.contentEditable = 'true';
+      placeholder.textContent = '';
+      placeholder.dataset.hint = 'Message MaginX Agent';
+      placeholder.focus();
+      placeholder.style.outline = 'none';
+      placeholder.addEventListener('input', () => {
+        const hasText = placeholder.textContent.trim().length > 0;
+        mic.style.display = hasText ? 'none' : 'block';
+        send.style.display = hasText ? 'grid' : 'none';
+      });
+    });
+    send.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const text = placeholder.textContent.trim();
+      if (!text) return;
+      const bubble = document.createElement('div'); bubble.className = 'request'; bubble.textContent = text;
+      document.querySelector('#messages').append(bubble);
+      placeholder.textContent = '';
+      mic.style.display = 'block'; send.style.display = 'none';
+      document.querySelector('#messages').scrollTop = document.querySelector('#messages').scrollHeight;
+    });
+  </script>
+</body>
+</html>

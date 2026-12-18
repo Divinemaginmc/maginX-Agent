@@ -93,6 +93,7 @@ import me.rerere.rikkahub.data.datastore.resolveChatModel
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
@@ -399,6 +400,7 @@ private fun ChatPageContent(
     val toaster = LocalToaster.current
     val context = LocalContext.current
     val workspaceRepository: WorkspaceRepository = koinInject()
+    val conversationRepository: ConversationRepository = koinInject()
     val turnFooters = if (setting.displaySetting.showTokenUsage) {
         vm.turnFooters.collectAsStateWithLifecycle().value
     } else emptyMap()
@@ -426,6 +428,17 @@ private fun ChatPageContent(
     val welcome = conversation.messageNodes.isEmpty() && conversation.chatSuggestions.isEmpty() &&
         !previewMode && loadingJob == null && errors.isEmpty() && !assistant.allowConversationSystemPrompt &&
         !assistant.useGradientBackground && !photoShown
+    var recentConversations by remember(assistant.id) { mutableStateOf(emptyList<Conversation>()) }
+    LaunchedEffect(welcome, assistant.id, conversation.id) {
+        recentConversations = if (welcome) {
+            runCatching { conversationRepository.recentSummaries(assistant.id, limit = 5) }
+                .getOrDefault(emptyList())
+                .filterNot { it.id == conversation.id }
+                .take(3)
+        } else {
+            emptyList()
+        }
+    }
     val openSetup: () -> Unit = { navController.navigate(Screen.Assistant) }
     val updatePersonality: (String, Int) -> Unit = { key, intensity ->
         vm.updateSettings(setting.copy(maginPersonality = key, psychoroastIntensity = intensity))
@@ -471,6 +484,8 @@ private fun ChatPageContent(
                         }
                     },
                     newChat = conversation.messageNodes.isEmpty(),
+                    agentMode = vm.agentMode,
+                    onAgentModeChange = vm::setAgentMode,
                     voiceState = voiceState,
                     onStopVoiceMode = vm.voiceSession::stop,
                     state = inputState,
@@ -496,7 +511,7 @@ private fun ChatPageContent(
                                 messageId = inputState.editingMessage!!,
                             )
                         } else {
-                            vm.handleMessageSend(inputState.getContents())
+                            vm.handleMessageSend(inputState.getContents(), useTools = vm.agentMode)
                             scope.launch {
                                 delay(100.milliseconds)
                                 chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
@@ -562,6 +577,10 @@ private fun ChatPageContent(
                     MaginxWelcome(
                         modifier = Modifier.padding(listInset).hazeSource(state = hazeState),
                         onSetup = if (!setting.init && !setting.hasConfiguredModel()) openSetup else null,
+                        recentConversations = recentConversations,
+                        onRecentConversation = { recent ->
+                            navigateToChatPage(navController, chatId = recent.id)
+                        },
                         onPrompt = { text ->
                             // Starters are editable drafts, never auto-sent. Keep anything already typed.
                             val draft = inputState.textContent.text.toString()

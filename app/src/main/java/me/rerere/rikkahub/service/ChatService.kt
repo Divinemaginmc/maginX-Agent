@@ -967,12 +967,17 @@ class ChatService(
         dispatchNextQueuedMessage(conversationId)
     }
 
-    fun sendMessage(conversationId: Uuid, content: List<UIMessagePart>, answer: Boolean = true) {
+    fun sendMessage(
+        conversationId: Uuid,
+        content: List<UIMessagePart>,
+        answer: Boolean = true,
+        useTools: Boolean = true,
+    ) {
         if (content.isEmptyInputMessage()) return
         val session = getOrCreateSession(conversationId)
         synchronized(session) {
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
-            session.messageQueue.enqueue(content, answer)
+            session.messageQueue.enqueue(content, answer, useTools = useTools)
             dispatchNextQueuedMessage(conversationId)
         }
     }
@@ -1021,7 +1026,11 @@ class ChatService(
     }
 
     /** Enqueue immediately; the result belongs to this item even after edits or later turns. */
-    fun enqueueVoiceMessage(conversationId: Uuid, text: String): Deferred<String?> {
+    fun enqueueVoiceMessage(
+        conversationId: Uuid,
+        text: String,
+        useTools: Boolean = true,
+    ): Deferred<String?> {
         val session = getOrCreateSession(conversationId)
         val reply = CompletableDeferred<String?>()
         synchronized(session) {
@@ -1033,7 +1042,7 @@ class ChatService(
                 message.parts.any { it is UIMessagePart.Tool && it.isPending }
             }) { context.getString(R.string.chat_page_voice_tools_before_resume) }
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
-            session.messageQueue.enqueue(listOf(UIMessagePart.Text(text)), reply = reply)
+            session.messageQueue.enqueue(listOf(UIMessagePart.Text(text)), reply = reply, useTools = useTools)
             dispatchNextQueuedMessage(conversationId)
         }
         return reply
@@ -1095,13 +1104,14 @@ class ChatService(
                 // result as a synthetic assistant message — skipping the LLM entirely.
                 // Conservative: any match failure (tool throws, no result) falls back to the
                 // normal LLM path. Headless conversations and non-text messages are skipped.
-                val routedHandled = if (answer)
+                val routedHandled = if (answer && queued.useTools)
                     tryFastPathRoute(conversationId, processedContent, withUser, assistant)
                 else false
 
-                // 开始补全 — only if router didn't handle the turn
+                // 开始补全 — only if router didn't handle the turn. A normal-chat turn
+                // withholds the tool surface for this queued message only.
                 if (answer && !routedHandled) {
-                    handleMessageComplete(conversationId)
+                    handleMessageComplete(conversationId, useTools = queued.useTools)
                 }
 
                 queued.reply?.completeWith(runCatching {
@@ -1693,6 +1703,9 @@ class ChatService(
         // Auto keeps the same ranked candidate pool across retries, including enabled
         // models that were not explicitly favorited.
         routeModelIds: List<Uuid>? = null,
+        // Per-user-turn switch selected in the chat composer; default preserves all existing
+        // callers (regeneration, approval resumes and headless flows) as tool-enabled.
+        useTools: Boolean = true,
     ) {
         // A generation is one "turn" for read_window_tree's snapshot: within it a re-read can be
         // answered with "unchanged" or a delta, but a diff never spans two turns — so a model
@@ -1962,7 +1975,9 @@ class ChatService(
                 tools = buildList {
                     // Keep the normal approval/validation path for a previously requested tool
                     // if the user switched models while it awaited approval.
-                    if (chatOnly && messagesForGeneration.lastOrNull()?.getTools()?.any { it.canResumeExecution } != true) {
+                    val hasResumableTool =
+                        messagesForGeneration.lastOrNull()?.getTools()?.any { it.canResumeExecution } == true
+                    if ((chatOnly || !useTools) && !hasResumableTool) {
                         return@buildList
                     }
                     // Synchronise the live dispatch profile before tool resolution so
@@ -2257,6 +2272,7 @@ class ChatService(
                     conversationId = conversationId,
                     messageRange = null,
                     allowContextRetry = false,
+                    useTools = useTools,
                 )
                 return
             }
@@ -2318,6 +2334,7 @@ class ChatService(
                     routeAttempts = routeExclude,
                     continuationFromPartial = needsContinuation,
                     routeModelIds = routedModelIds,
+                    useTools = useTools,
                 )
                 return
             }

@@ -12,6 +12,11 @@
   <string name="maginx_welcome">How can I help\nyou</string>
   <string name="maginx_today">today?</string>
   <string name="maginx_setup">Set up AI</string>
+  <string name="maginx_recent_chats">Pick up where you left off</string>
+  <string name="chat_mode_normal">Chat</string>
+  <string name="chat_mode_agent">Agent</string>
+  <string name="chat_mode_normal_description">No tool calls for this turn</string>
+  <string name="chat_mode_agent_description">Can use tools enabled for this assistant</string>
   <string name="maginx_disclaimer">Maginx can make mistakes. Check important info.</string>
   <string name="maginx_write">Write</string>
   <string name="maginx_prompt_write">Draft a short, friendly email about</string>

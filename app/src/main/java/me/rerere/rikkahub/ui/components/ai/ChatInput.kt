@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +117,8 @@ fun ChatInput(
     currentModel: Model?,
     onSetup: () -> Unit,
     newChat: Boolean,
+    agentMode: Boolean = true,
+    onAgentModeChange: (Boolean) -> Unit = {},
     onMoreClick: () -> Unit,
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -207,6 +210,36 @@ fun ChatInput(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
+                val modeChangeEnabled = !loading && !voiceState.isActive
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Row(
+                        modifier = Modifier.padding(start = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = !agentMode,
+                            onClick = { onAgentModeChange(false) },
+                            enabled = modeChangeEnabled,
+                            label = { Text(stringResource(R.string.chat_mode_normal)) },
+                        )
+                        FilterChip(
+                            selected = agentMode,
+                            onClick = { onAgentModeChange(true) },
+                            enabled = modeChangeEnabled,
+                            label = { Text(stringResource(R.string.chat_mode_agent)) },
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            if (agentMode) R.string.chat_mode_agent_description
+                            else R.string.chat_mode_normal_description
+                        ),
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (voiceState.phase != VoicePhase.Off) {
                     VoiceModeRow(
                         state = voiceState,

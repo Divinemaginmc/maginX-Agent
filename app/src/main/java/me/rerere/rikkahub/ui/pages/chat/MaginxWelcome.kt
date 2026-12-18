@@ -72,6 +72,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Avatar
+import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 
@@ -160,6 +161,8 @@ private val starters = listOf(
 internal fun MaginxWelcome(
     onPrompt: (String) -> Unit,
     onSetup: (() -> Unit)?,
+    recentConversations: List<Conversation> = emptyList(),
+    onRecentConversation: (Conversation) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -211,6 +214,48 @@ internal fun MaginxWelcome(
                         ) {
                             Image(painterResource(starter.icon), null, Modifier.size(if (compact) 20.dp else 23.dp))
                             Text(stringResource(starter.name), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+            if (recentConversations.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 730.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = if (compact) 18.dp else 26.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.maginx_recent_chats),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        maxItemsInEachRow = if (wide) 3 else 2,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        recentConversations.forEach { conversation ->
+                            Surface(
+                                onClick = { onRecentConversation(conversation) },
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.surface.copy(alpha = if (dark) 0.78f else 0.88f),
+                                border = BorderStroke(1.dp, colors.outlineVariant),
+                            ) {
+                                Text(
+                                    text = conversation.title.ifBlank {
+                                        stringResource(R.string.favorite_page_untitled_conversation)
+                                    },
+                                    modifier = Modifier
+                                        .widthIn(max = if (wide) 220.dp else 260.dp)
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
