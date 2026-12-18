@@ -37,15 +37,16 @@ internal data class QuickChatPanelStyle(
     val input: Color,
 )
 
-/** Panel alpha over the OS backdrop blur, per theme: dark glass needs less tint to stay deep. */
-private const val PANEL_ALPHA_BLURRED_DARK = 0.72f
-private const val PANEL_ALPHA_BLURRED_LIGHT = 0.78f
+/** Keep the panel almost solid even with OS blur: cross-window blur can be weak or absent on OEMs. */
+private const val PANEL_ALPHA_BLURRED_DARK = 0.96f
+private const val PANEL_ALPHA_BLURRED_LIGHT = 0.97f
 
 /**
- * Without a backdrop blur the app underneath shows through raw, so the panel stays nearly opaque
- * to keep text readable over a busy screen — just short of 1 so it still does not read as a slab.
+ * Without a backdrop blur the app underneath shows through raw, so the panel is effectively
+ * opaque. A faint translucency preserves the floating-glass finish without letting background
+ * icons or text compete with the conversation.
  */
-private const val PANEL_ALPHA_OPAQUE = 0.95f
+private const val PANEL_ALPHA_OPAQUE = 0.98f
 
 /**
  * @param capsule When true (floating-ball capsule style), use the denser glass recipe that
@@ -60,9 +61,9 @@ internal fun rememberQuickChatPanelStyle(
     val dark = LocalDarkMode.current
     val scheme = MaterialTheme.colorScheme
     val panelAlpha = when {
-        !blurredBackdrop -> if (capsule) 0.97f else PANEL_ALPHA_OPAQUE
-        dark -> if (capsule) 0.78f else PANEL_ALPHA_BLURRED_DARK
-        else -> if (capsule) 0.84f else PANEL_ALPHA_BLURRED_LIGHT
+        !blurredBackdrop -> if (capsule) 0.99f else PANEL_ALPHA_OPAQUE
+        dark -> if (capsule) 0.98f else PANEL_ALPHA_BLURRED_DARK
+        else -> if (capsule) 0.98f else PANEL_ALPHA_BLURRED_LIGHT
     }
     return if (dark) {
         QuickChatPanelStyle(
