@@ -77,6 +77,7 @@ import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
@@ -99,6 +100,7 @@ import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.ai.ChatInput
+import me.rerere.rikkahub.ui.components.ai.SearchMode
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
@@ -486,6 +488,38 @@ private fun ChatPageContent(
                     newChat = conversation.messageNodes.isEmpty(),
                     agentMode = vm.agentMode,
                     onAgentModeChange = vm::updateAgentMode,
+                    searchEnabled = assistant.enableWebSearch,
+                    onUpdateSearchMode = { mode ->
+                        vm.updateSettings(
+                            setting.copy(
+                                assistants = setting.assistants.map { item ->
+                                    if (item.id == assistant.id) {
+                                        item.copy(enableWebSearch = mode == SearchMode.LOCAL)
+                                    } else item
+                                },
+                                providers = setting.providers.map { provider ->
+                                    provider.copyProvider(
+                                        models = provider.models.map { model ->
+                                            if (model.id == currentChatModel?.id) {
+                                                model.copy(
+                                                    tools = if (mode == SearchMode.BUILT_IN) {
+                                                        model.tools + BuiltInTools.Search
+                                                    } else {
+                                                        model.tools - BuiltInTools.Search
+                                                    }
+                                                )
+                                            } else model
+                                        }
+                                    )
+                                },
+                            )
+                        )
+                    },
+                    onUpdateSearchService = { index ->
+                        if (index in setting.searchServices.indices) {
+                            vm.updateSettings(setting.copy(searchServiceSelected = index))
+                        }
+                    },
                     voiceState = voiceState,
                     onStopVoiceMode = vm.voiceSession::stop,
                     state = inputState,

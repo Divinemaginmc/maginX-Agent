@@ -3221,7 +3221,9 @@ HARDLINE protections still apply: rm -rf /, mkfs, shutdown / reboot, dd to block
   <string name="quick_chat_new">New chat</string>
   <string name="quick_chat_open_full">Open in app</string>
   <string name="quick_chat_close">Close</string>
-  <string name="quick_chat_input_hint">Ask anything…</string>
+  <string name="quick_chat_input_hint">Message %1$s</string>
+  <string name="quick_chat_status_auto">Auto · ready when you are</string>
+  <string name="quick_chat_status_ready">%1$s · ready when you are</string>
   <string name="quick_chat_send">Send</string>
   <string name="quick_chat_stop">Stop</string>
   <string name="quick_chat_voice">Voice input</string>
@@ -3237,6 +3239,17 @@ HARDLINE protections still apply: rm -rf /, mkfs, shutdown / reboot, dd to block
   <string name="quick_chat_nothing_to_read">Nothing to read yet</string>
   <string name="quick_chat_segment_thinking">Thinking</string>
   <string name="quick_chat_segment_tools">Tools (%1$d)</string>
+  <string name="quick_chat_screen_read_complete">Screen read · completed</string>
+  <string name="mini_assistant_title">Mini Assistant</string>
+  <string name="mini_assistant_description">Give two experts the same task and compare their results.</string>
+  <string name="mini_assistant_task_label">Task</string>
+  <string name="mini_assistant_task_hint">What should both agents work on?</string>
+  <string name="mini_assistant_need_two_agents">Create and enable at least two experts in Settings → Sub-agents to use the mini assistant.</string>
+  <string name="mini_assistant_choose_agents">Choose two different experts</string>
+  <string name="mini_assistant_agent_one">Agent one</string>
+  <string name="mini_assistant_agent_two">Agent two</string>
+  <string name="mini_assistant_select_agent">Select an expert</string>
+  <string name="mini_assistant_run_both">Run both agents</string>
   <string name="quick_chat_segment_attachment">Attachment</string>
 
   <string name="chat_page_continuing">Connection lost — continuing the reply (%1$d/%2$d)</string>

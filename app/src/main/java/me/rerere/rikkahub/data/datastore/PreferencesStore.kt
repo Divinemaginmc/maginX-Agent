@@ -1544,6 +1544,7 @@ internal val DEFAULT_ASSISTANTS = listOf(
         name = "Magin X",
         useAssistantAvatar = true,
         systemPrompt = "",
+        enableMemory = true,
         // The agent-core skill bundle (SOUL/HEARTBEAT/TOOLS) ships with the app and is what
         // teaches every model "you are running on maginx-Agent, here are the tools, here is how
         // to avoid loops". Auto-enabling it on default assistants means new users get an

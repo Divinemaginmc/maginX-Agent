@@ -119,6 +119,9 @@ fun ChatInput(
     newChat: Boolean,
     agentMode: Boolean = true,
     onAgentModeChange: (Boolean) -> Unit = {},
+    searchEnabled: Boolean = false,
+    onUpdateSearchMode: (SearchMode) -> Unit = {},
+    onUpdateSearchService: (Int) -> Unit = {},
     onMoreClick: () -> Unit,
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -228,6 +231,13 @@ fun ChatInput(
                             onClick = { onAgentModeChange(true) },
                             enabled = modeChangeEnabled,
                             label = { Text(stringResource(R.string.chat_mode_agent)) },
+                        )
+                        SearchPickerButton(
+                            enableSearch = searchEnabled,
+                            settings = settings,
+                            onUpdateSearchMode = onUpdateSearchMode,
+                            onUpdateSearchService = onUpdateSearchService,
+                            model = effectiveChatModel,
                         )
                     }
                     Text(

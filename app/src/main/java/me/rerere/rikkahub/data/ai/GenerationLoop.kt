@@ -1605,8 +1605,12 @@ class GenerationLoop(
             // its own system-prompt override instead of silently disappearing in that case.
             val personality = MaginPersonality.fromKey(settings.maginPersonality)
             val personalityPrompt = personality.systemPrompt(settings.psychoroastIntensity)
-            val effectiveSystemPrompt = listOf(effectiveBaseSystemPrompt, personalityPrompt)
-                .filter { it.isNotBlank() }
+            val memoryBehaviorPrompt = if (assistant.enableMemory) MaginMemoryPrompt.text else ""
+            val effectiveSystemPrompt = listOf(
+                effectiveBaseSystemPrompt,
+                personalityPrompt,
+                memoryBehaviorPrompt,
+            ).filter { it.isNotBlank() }
                 .joinToString("\n\n")
             val memoryPrompt = if (assistant.enableMemory) {
                 buildMemoryPrompt(memories = memories)

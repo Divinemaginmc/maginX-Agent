@@ -13,6 +13,7 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,11 +38,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -88,6 +92,7 @@ import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.Mic01
+import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.hugeicons.stroke.PlusSign
 import me.rerere.hugeicons.stroke.Stop
 import me.rerere.hugeicons.stroke.VolumeHigh
@@ -98,6 +103,7 @@ import me.rerere.rikkahub.data.datastore.FloatingBallStyle
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.datastore.getSelectedASRProvider
+import me.rerere.rikkahub.data.datastore.resolveChatModel
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.service.FloatingBallService
 import me.rerere.rikkahub.ui.components.message.MessagePartBlock
@@ -234,6 +240,8 @@ fun QuickChatPanel(
     val hasAsrProvider = settings.getSelectedASRProvider() != null
 
     var input by remember { mutableStateOf("") }
+    var showCapsuleMenu by remember { mutableStateOf(false) }
+    var showMiniAssistant by remember { mutableStateOf(false) }
     val asrState = rememberCustomAsrState()
     val asr by asrState.state.collectAsStateWithLifecycle()
 
@@ -398,6 +406,53 @@ fun QuickChatPanel(
             )
         }
     }
+    val capsuleMoreButton: @Composable () -> Unit = {
+        Box {
+            PanelRoundButton(
+                onClick = { showCapsuleMenu = true },
+                style = panelStyle,
+                modifier = Modifier.size(controlSize),
+            ) {
+                Icon(
+                    imageVector = HugeIcons.MoreVertical,
+                    contentDescription = stringResource(R.string.accessibility_more_options),
+                    modifier = Modifier.size(controlIcon),
+                )
+            }
+            DropdownMenu(
+                expanded = showCapsuleMenu,
+                onDismissRequest = { showCapsuleMenu = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.mini_assistant_title)) },
+                    onClick = {
+                        showCapsuleMenu = false
+                        showMiniAssistant = true
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.quick_chat_open_full)) },
+                    onClick = {
+                        showCapsuleMenu = false
+                        val intent = Intent(context, RouteActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            putExtra("conversationId", conversationId.toString())
+                        }
+                        requestClose { context.startActivity(intent) }
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.quick_chat_close)) },
+                    onClick = {
+                        showCapsuleMenu = false
+                        requestClose()
+                    },
+                )
+            }
+        }
+    }
     val voiceButton: @Composable () -> Unit = {
         PanelRoundButton(
             style = panelStyle,
@@ -558,6 +613,7 @@ fun QuickChatPanel(
             tonalElevation = 0.dp,
         ) {
             val assistant = settings.getAssistantById(conversation.assistantId)
+            val activeModel = settings.resolveChatModel(conversation.chatModelId, conversation.assistantId)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -575,9 +631,13 @@ fun QuickChatPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (mirror) {
-                        closeButton()
-                        openFullButton()
-                        newButton()
+                        if (capsuleChrome) {
+                            capsuleMoreButton()
+                        } else {
+                            closeButton()
+                            openFullButton()
+                            newButton()
+                        }
                     }
                     if (assistant != null) {
                         AssistantAvatar(
@@ -587,15 +647,25 @@ fun QuickChatPanel(
                         Spacer(Modifier.width(if (capsuleChrome) 10.dp else 8.dp))
                     }
                     if (capsuleChrome) {
-                        // Single-line identity: the capsule already shows status outside; the
-                        // panel header only needs who you are talking to.
-                        Text(
-                            text = assistant?.name?.ifBlank { null } ?: fallbackTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        // Match the floating-chat mock: assistant identity with a readable
+                        // model/readiness line directly underneath it.
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = assistant?.name?.ifBlank { null } ?: fallbackTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = activeModel?.displayName?.let {
+                                    stringResource(R.string.quick_chat_status_ready, it)
+                                } ?: stringResource(R.string.quick_chat_status_auto),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     } else {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -609,7 +679,7 @@ fun QuickChatPanel(
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -617,9 +687,13 @@ fun QuickChatPanel(
                         }
                     }
                     if (!mirror) {
-                        newButton()
-                        openFullButton()
-                        closeButton()
+                        if (capsuleChrome) {
+                            capsuleMoreButton()
+                        } else {
+                            newButton()
+                            openFullButton()
+                            closeButton()
+                        }
                     }
                 }
                 if (!capsuleChrome) {
@@ -655,21 +729,27 @@ fun QuickChatPanel(
 
                 // ---- Composer ----
                 if (capsuleChrome) {
-                    // Modern: input owns the row; send/stop lives inside it; mic on the leading
-                    // edge. TTS + screen takeover sit as quiet text chips underneath so the
-                    // thumb row is not a pile of four equal circles.
+                    // Capsule mock: the new-chat plus and prompt share one pill; the trailing
+                    // action switches between voice, send, and stop. Secondary actions stay below.
                     CapsuleInputRow(
                         value = input,
                         onValueChange = { input = it },
                         onSend = { submit(input, false) },
                         onStop = { scope.launch { chatService.stopGeneration(conversationId) } },
                         onVoice = { if (asr.isRecording) asrState.stop() else startVoice() },
+                        onNewChat = {
+                            asrState.stop()
+                            input = ""
+                            conversationId = Uuid.random()
+                        },
                         isRecording = asr.isRecording,
                         isGenerating = isGenerating,
                         canSend = input.isNotBlank(),
-                        hint = stringResource(R.string.quick_chat_input_hint),
+                        hint = stringResource(
+                            R.string.quick_chat_input_hint,
+                            assistant?.name?.ifBlank { null } ?: fallbackTitle,
+                        ),
                         style = panelStyle,
-                        mirror = mirror,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     CapsuleActionChips(
@@ -698,7 +778,10 @@ fun QuickChatPanel(
                             value = input,
                             onValueChange = { input = it },
                             onSend = { submit(input, false) },
-                            hint = stringResource(R.string.quick_chat_input_hint),
+                            hint = stringResource(
+                                R.string.quick_chat_input_hint,
+                                assistant?.name?.ifBlank { null } ?: fallbackTitle,
+                            ),
                             style = panelStyle,
                             modifier = Modifier.weight(1f),
                         )
@@ -713,19 +796,35 @@ fun QuickChatPanel(
             }
         }
     }
+    if (showMiniAssistant) {
+        MiniAssistantSheet(
+            parentChatId = conversationId.toString(),
+            parentAssistantId = conversation.assistantId.toString(),
+            onDismiss = { showMiniAssistant = false },
+        )
+    }
 }
 
 @Composable
 private fun StatusRow(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
     }
 }
 
@@ -759,7 +858,7 @@ private fun InputCapsule(
                 Text(
                     text = hint,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -768,7 +867,7 @@ private fun InputCapsule(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
                 maxLines = 4,
@@ -880,7 +979,7 @@ private fun UserBubble(text: String, maxWidth: Dp, modern: Boolean = false) {
         } else {
             RoundedCornerShape(18.dp)
         },
-        color = if (modern) scheme.primary else scheme.primaryContainer,
+        color = if (modern) scheme.surfaceContainerHighest else scheme.primaryContainer,
     ) {
         Text(
             text = text,
@@ -888,7 +987,7 @@ private fun UserBubble(text: String, maxWidth: Dp, modern: Boolean = false) {
                 fontSize = if (modern) 14.5.sp else 15.sp,
                 lineHeight = if (modern) 20.sp else 21.sp,
             ),
-            color = if (modern) scheme.onPrimary else scheme.onPrimaryContainer,
+            color = if (modern) scheme.onSurface else scheme.onPrimaryContainer,
             modifier = Modifier.padding(
                 horizontal = if (modern) 12.dp else 14.dp,
                 vertical = if (modern) 8.dp else 9.dp,
@@ -920,7 +1019,11 @@ private fun ThinkingChip(steps: List<ThinkingStep>) {
         .map { it.text.text.trim() }
         .filter { it.isNotEmpty() }
     val hasTools = tools.isNotEmpty()
+    val screenRead = steps.filterIsInstance<ThinkingStep.ToolStep>()
+        .firstOrNull { it.tool.toolName in setOf("read_window_tree", "take_screenshot") }
+    val screenReadCompleted = screenRead?.tool?.isExecuted == true
     val label = when {
+        screenReadCompleted -> stringResource(R.string.quick_chat_screen_read_complete)
         hasTools -> stringResource(R.string.quick_chat_segment_tools, tools.size)
         reasonings.isNotEmpty() -> stringResource(R.string.quick_chat_segment_thinking)
         narrations.isNotEmpty() -> stringResource(R.string.quick_chat_segment_thinking)
@@ -938,16 +1041,25 @@ private fun ThinkingChip(steps: List<ThinkingStep>) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = if (hasTools) HugeIcons.Wrench01 else HugeIcons.AiBrain01,
-                    contentDescription = null,
-                    modifier = Modifier.size(13.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (screenReadCompleted) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(Color(0xFF45C58A), CircleShape)
+                    )
+                }
+                if (!screenReadCompleted) {
+                    Icon(
+                        imageVector = if (hasTools) HugeIcons.Wrench01 else HugeIcons.AiBrain01,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                    )
+                }
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                     modifier = Modifier.padding(start = 6.dp),
                 )
                 Icon(
@@ -956,14 +1068,14 @@ private fun ThinkingChip(steps: List<ThinkingStep>) {
                     modifier = Modifier
                         .padding(start = 6.dp)
                         .size(13.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                 )
             }
             if (expanded && detail.isNotEmpty()) {
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                     maxLines = 14,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 6.dp),
@@ -983,7 +1095,7 @@ private fun SegmentChip(label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
@@ -1007,7 +1119,7 @@ private fun QuickChatEmptyState(
         Text(
             text = stringResource(R.string.quick_chat_empty),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
             textAlign = TextAlign.Center,
         )
         Surface(
@@ -1038,11 +1150,8 @@ private fun QuickChatEmptyState(
 }
 
 /**
- * Capsule composer: one raised field with mic on the outer edge (toward the ball) and send/stop
- * on the inner edge — no free-floating circle cluster beside it.
- *
- * Ball on the right (`mirror = false`): `[mic][ input ][send]`
- * Ball on the left  (`mirror = true`):  `[send][ input ][mic]`
+ * Capsule composer follows the floating-chat mock: plus on the leading edge, a full-contrast
+ * assistant-specific prompt, and one trailing voice/send/stop action.
  */
 @Composable
 private fun CapsuleInputRow(
@@ -1051,18 +1160,18 @@ private fun CapsuleInputRow(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onVoice: () -> Unit,
+    onNewChat: () -> Unit,
     isRecording: Boolean,
     isGenerating: Boolean,
     canSend: Boolean,
     hint: String,
     style: QuickChatPanelStyle,
-    mirror: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.heightIn(min = 44.dp),
-        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = RoundedCornerShape(28.dp),
         color = style.input,
         border = BorderStroke(1.dp, style.hairline),
     ) {
@@ -1070,23 +1179,20 @@ private fun CapsuleInputRow(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            val mic: @Composable () -> Unit = {
-                PanelRoundButton(
-                    onClick = onVoice,
-                    style = style,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isRecording) HugeIcons.Stop else HugeIcons.Mic01,
-                        contentDescription = stringResource(R.string.quick_chat_voice),
-                        modifier = Modifier.size(18.dp),
-                        tint = if (isRecording) scheme.error else LocalContentColor.current,
-                    )
-                }
+            PanelRoundButton(
+                onClick = onNewChat,
+                style = style,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = HugeIcons.PlusSign,
+                    contentDescription = stringResource(R.string.quick_chat_new),
+                    modifier = Modifier.size(18.dp),
+                )
             }
             val action: @Composable () -> Unit = {
-                if (isGenerating) {
-                    PanelRoundButton(
+                when {
+                    isGenerating -> PanelRoundButton(
                         onClick = onStop,
                         style = style,
                         modifier = Modifier.size(36.dp),
@@ -1097,11 +1203,9 @@ private fun CapsuleInputRow(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                } else {
-                    PanelRoundButton(
+                    canSend -> PanelRoundButton(
                         onClick = onSend,
                         style = style,
-                        enabled = canSend,
                         accent = true,
                         modifier = Modifier.size(36.dp),
                     ) {
@@ -1111,10 +1215,20 @@ private fun CapsuleInputRow(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                    else -> PanelRoundButton(
+                        onClick = onVoice,
+                        style = style,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isRecording) HugeIcons.Stop else HugeIcons.Mic01,
+                            contentDescription = stringResource(R.string.quick_chat_voice),
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isRecording) scheme.error else LocalContentColor.current,
+                        )
+                    }
                 }
             }
-            // Outer edge (ball side) gets the mic; inner edge gets send/stop.
-            if (mirror) action() else mic()
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1125,7 +1239,7 @@ private fun CapsuleInputRow(
                     Text(
                         text = hint,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
+                        color = scheme.onSurface.copy(alpha = 0.88f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1134,13 +1248,13 @@ private fun CapsuleInputRow(
                     value = value,
                     onValueChange = onValueChange,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
                 )
             }
-            if (mirror) mic() else action()
+            action()
         }
     }
 }
@@ -1215,9 +1329,9 @@ private fun CapsuleTextChip(
 ) {
     val scheme = MaterialTheme.colorScheme
     val content = when {
-        !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+        !enabled -> scheme.onSurface.copy(alpha = 0.56f)
         accent -> scheme.primary
-        else -> scheme.onSurfaceVariant
+        else -> scheme.onSurface.copy(alpha = 0.88f)
     }
     Surface(
         shape = RoundedCornerShape(999.dp),

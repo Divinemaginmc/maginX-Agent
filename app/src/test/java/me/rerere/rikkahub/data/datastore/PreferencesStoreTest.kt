@@ -12,6 +12,13 @@ import org.junit.Test
 
 class PreferencesStoreTest {
     @Test
+    fun `default Magin X assistant starts with long term memory enabled`() {
+        val maginX = DEFAULT_ASSISTANTS.single { it.name == "Magin X" }
+
+        assertTrue(maginX.enableMemory)
+    }
+
+    @Test
     fun `compression target defaults to one percent of the active context`() {
         val settings = Settings()
 
