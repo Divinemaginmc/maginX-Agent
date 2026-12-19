@@ -1,9 +1,14 @@
 package me.rerere.rikkahub.ui.pages.gettingstarted
 
-import androidx.compose.foundation.background
 import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,14 +29,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.tools.LocalToolOption
@@ -40,24 +51,17 @@ import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.permissions.PermissionInventory
 import me.rerere.rikkahub.data.permissions.isAggressive
 import me.rerere.rikkahub.data.permissions.keepAliveVendorOf
+import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.hooks.writeBooleanPreference
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 
-/** Preference key: once the user has seen (or dismissed) the first-run guide, never show it again. */
-const val GETTING_STARTED_SEEN_KEY = "getting_started_seen"
-
 enum class GettingStartedStep { Model, Tools, Permissions, Workspace }
 
-/**
- * A model is "configured" when at least one enabled provider carries at least one model.
- * That is exactly what the user sees after pasting an API key: the provider light flips on
- * and its model list stops being empty.
- */
+/** Only enabled chat models appear in the chat picker's list. */
 fun Settings.hasConfiguredModel(): Boolean =
-    providers.any { it.enabled && it.models.isNotEmpty() }
+    providers.any { provider -> provider.enabled && provider.models.any { it.type == ModelType.CHAT } }
 
 /**
  * Pure Kotlin so it can be unit-tested on the JVM — the caller supplies [deniedPermissions]
@@ -73,12 +77,7 @@ fun evaluateGettingStartedSteps(settings: Settings, deniedPermissions: Int): Map
         GettingStartedStep.Workspace to settings.assistants.any { it.workspaceId != null },
     )
 
-/**
- * First-run guide. The stock RikkaHub opens straight into an empty chat with no model, no
- * tools and no permissions — so the single most common complaint is "I installed it and
- * don't know what to do". This page turns that dead end into an ordered, tappable checklist
- * that points at the exact setting each capability lives in.
- */
+/** Opened on demand from chat, never pushed over an incoming share or an existing draft. */
 @Composable
 fun GettingStartedPage() {
     val settings = LocalSettings.current
@@ -89,13 +88,15 @@ fun GettingStartedPage() {
     // Only the two service bindings (accessibility + notification listener) gate the app's
     // headline capabilities and are the ones users can never find on their own. The other
     // runtime permissions stay "ask when needed", so we don't count them here.
-    val pendingServicePermissions = remember(settings, ctx) {
-        runCatching {
-            PermissionInventory.build(ctx).count { row ->
-                row.group == PermissionInventory.Group.ServicesAndIntegrations &&
-                    row.status == PermissionInventory.Status.DENIED
-            }
-        }.getOrDefault(0)
+    val pendingServicePermissions by produceState(1, settings, ctx) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                PermissionInventory.build(ctx).count { row ->
+                    row.group == PermissionInventory.Group.ServicesAndIntegrations &&
+                        row.status == PermissionInventory.Status.DENIED
+                }
+            }.getOrDefault(1)
+        }
     }
 
     val steps = evaluateGettingStartedSteps(settings, pendingServicePermissions)
@@ -105,15 +106,11 @@ fun GettingStartedPage() {
     // else the tip is noise, so gate it on the vendor.
     val keepAliveVendor = keepAliveVendorOf(Build.MANUFACTURER, Build.BRAND)
 
-    fun finish() {
-        ctx.writeBooleanPreference(GETTING_STARTED_SEEN_KEY, true)
-        nav.popBackStack()
-    }
-
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.getting_started_title)) },
+                navigationIcon = { BackButton() },
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
             )
@@ -130,13 +127,36 @@ fun GettingStartedPage() {
                 IntroCard(done = doneCount, total = steps.size)
             }
 
+            val engines = settings.providers.filter {
+                it is ProviderSetting.LiteRtLocal || it is ProviderSetting.LlamaCppLocal
+            }
+            if (engines.isNotEmpty()) {
+                item(key = "on-device") {
+                    ModelPath(R.drawable.maginx_local, R.string.maginx_local, R.string.maginx_local_detail) {
+                        engines.forEach { engine ->
+                            FilledTonalButton(onClick = {
+                                nav.navigate(Screen.SettingProviderDetail(engine.id.toString()))
+                            }) {
+                                Text(if (engine is ProviderSetting.LiteRtLocal) "LiteRT" else "llama.cpp")
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "connected") {
+                ModelPath(R.drawable.maginx_cloud, R.string.maginx_cloud, R.string.maginx_cloud_detail) {
+                    FilledTonalButton(onClick = { nav.navigate(Screen.SettingProvider) }) {
+                        Text(stringResource(R.string.maginx_providers))
+                    }
+                }
+            }
             item(key = "step-model") {
                 StepCard(
                     index = 1,
                     titleRes = R.string.getting_started_step_model_title,
                     descRes = R.string.getting_started_step_model_desc,
                     done = steps[GettingStartedStep.Model] == true,
-                    onAction = { nav.navigate(Screen.SettingProvider) },
+                    onAction = { nav.navigate(Screen.SettingModels) },
                 )
             }
 
@@ -177,24 +197,34 @@ fun GettingStartedPage() {
             }
 
             item(key = "actions") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Button(
+                    onClick = { nav.popBackStack() },
+                    modifier = Modifier.fillMaxWidth().padding(4.dp),
                 ) {
-                    Button(
-                        onClick = { finish() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.getting_started_finish))
-                    }
-                    TextButton(onClick = { finish() }) {
-                        Text(stringResource(R.string.getting_started_later))
-                    }
+                    Text(stringResource(R.string.getting_started_finish))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModelPath(art: Int, title: Int, detail: Int, actions: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(26.dp),
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Image(painterResource(art), null, Modifier.size(76.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
         }
     }
 }
@@ -205,8 +235,7 @@ private fun IntroCard(done: Int, total: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
-            .padding(16.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
@@ -239,7 +268,8 @@ private fun StepCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(20.dp))
+            .clickable(onClick = onAction)
             .padding(16.dp),
         verticalAlignment = Alignment.Top,
     ) {

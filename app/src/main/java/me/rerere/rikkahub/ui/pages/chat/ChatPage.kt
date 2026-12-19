@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -36,6 +37,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -76,8 +79,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ProviderSetting
-import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
@@ -87,26 +88,27 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.costguards.TokenBudgetTracker
 import me.rerere.rikkahub.data.usage.TurnFooter
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.datastore.getSelectedASRProvider
 import me.rerere.rikkahub.data.datastore.resolveChatModel
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.ai.ChatInput
-import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.SearchMode
+import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
 import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.pages.gettingstarted.hasConfiguredModel
 import me.rerere.rikkahub.subagent.SubAgentRegistry
 import me.rerere.rikkahub.subagent.SubAgentRun
 import me.rerere.rikkahub.subagent.SubAgentStatus
@@ -137,7 +139,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val loadingJob by vm.conversationJob.collectAsStateWithLifecycle()
     val processingStatus by vm.processingStatus.collectAsStateWithLifecycle()
     val currentChatModel by vm.currentChatModel.collectAsStateWithLifecycle()
-    val enableWebSearch by vm.enableWebSearch.collectAsStateWithLifecycle()
     val errors by vm.errors.collectAsStateWithLifecycle()
     // U4 — the sub-agent registry is not collected anywhere in the UI today, so a parent turn that
     // dispatched background work had no live signal at all. Fold it into the status line the chat
@@ -172,9 +173,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
         }
     }
 
-    // Clear input focus so popup transitions cannot reopen the keyboard.
-    LaunchedEffect(drawerState.isOpen) {
-        if (drawerState.isOpen) {
+    // React to the opening intent, not every frame of the drag or its final settle.
+    val drawerVisible by remember(drawerState) {
+        derivedStateOf { drawerState.isOpen || drawerState.targetValue == DrawerValue.Open }
+    }
+    LaunchedEffect(drawerVisible) {
+        if (drawerVisible) {
             focusManager.clearFocus(force = true)
             softwareKeyboardController?.hide()
         }
@@ -198,7 +202,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val inputState = vm.inputState
 
     // 初始化输入状态（处理传入的 files 和 text 参数）
-    LaunchedEffect(files, text) {
+    LaunchedEffect(vm, files, text) {
+        val share = text to files
+        if (vm.appliedShare == share) return@LaunchedEffect
         if (files.isNotEmpty()) {
             // Pair each source URI with its copied local file. createChatFilesByContents may
             // skip failures, so zip by successful copies in order rather than assuming 1:1.
@@ -238,13 +244,14 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     }
                 }
             }
-            inputState.messageContent = parts
+            inputState.messageContent = inputState.messageContent + parts
         }
         text?.base64Decode()?.let { decodedText ->
             if (decodedText.isNotEmpty()) {
-                inputState.setMessageText(decodedText)
+                if (inputState.textContent.text.isEmpty()) inputState.setMessageText(decodedText)
             }
         }
+        vm.appliedShare = share
     }
 
     val chatListState = rememberLazyListState()
@@ -256,7 +263,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     chatListState.scrollToItem(index)
                 }
             } else {
-                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
             }
             vm.chatListInitialized = true
         }
@@ -271,7 +278,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                         current = conversation,
                         vm = vm,
                         settings = setting,
-                        hazeState = hazeState,
                     )
                 }
             ) {
@@ -287,7 +293,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     vm = vm,
                     chatListState = chatListState,
                     hazeState = hazeState,
-                    enableWebSearch = enableWebSearch,
                     currentChatModel = currentChatModel,
                     bigScreen = true,
                     errors = errors,
@@ -304,9 +309,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     ChatDrawerContent(
                         navController = navController,
                         current = conversation,
+                        loadHistory = drawerVisible,
                         vm = vm,
                         settings = setting,
-                        hazeState = hazeState,
                     )
                 }
             ) {
@@ -322,7 +327,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     vm = vm,
                     chatListState = chatListState,
                     hazeState = hazeState,
-                    enableWebSearch = enableWebSearch,
                     currentChatModel = currentChatModel,
                     bigScreen = false,
                     errors = errors,
@@ -389,7 +393,6 @@ private fun ChatPageContent(
     navController: Navigator,
     vm: ChatVM,
     chatListState: LazyListState,
-    enableWebSearch: Boolean,
     currentChatModel: Model?,
     errors: List<ChatError>,
     onDismissError: (Uuid) -> Unit,
@@ -399,7 +402,10 @@ private fun ChatPageContent(
     val toaster = LocalToaster.current
     val context = LocalContext.current
     val workspaceRepository: WorkspaceRepository = koinInject()
-    val turnFooters by vm.turnFooters.collectAsStateWithLifecycle()
+    val conversationRepository: ConversationRepository = koinInject()
+    val turnFooters = if (setting.displaySetting.showTokenUsage) {
+        vm.turnFooters.collectAsStateWithLifecycle().value
+    } else emptyMap()
     var previewMode by rememberSaveable { mutableStateOf(false) }
     val assistant = setting.getCurrentAssistant()
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -408,8 +414,37 @@ private fun ChatPageContent(
         setting = setting,
         onAttachmentAdded = { showFilesSheet = false },
     )
-    val allowAudioVideoAttachments =
-        currentChatModel?.findProvider(setting.providers) is ProviderSetting.Google
+    val inputFocus = remember { FocusRequester() }
+    val darkTheme = LocalDarkMode.current
+    val photoShown = chatPhotoShown(
+        effectiveBackground(
+            darkTheme = darkTheme,
+            background = assistant.background,
+            darkBackground = assistant.darkBackground,
+            lightBackground = assistant.lightBackground,
+            mode = assistant.backgroundMode,
+        ),
+        assistant.useGradientBackground,
+    )
+    // Leave custom wallpaper, prompt controls, errors and suggestions in the regular list.
+    val welcome = conversation.messageNodes.isEmpty() && conversation.chatSuggestions.isEmpty() &&
+        !previewMode && loadingJob == null && errors.isEmpty() && !assistant.allowConversationSystemPrompt &&
+        !assistant.useGradientBackground && !photoShown
+    var recentConversations by remember(assistant.id) { mutableStateOf(emptyList<Conversation>()) }
+    LaunchedEffect(welcome, assistant.id, conversation.id) {
+        recentConversations = if (welcome) {
+            runCatching { conversationRepository.recentSummaries(assistant.id, limit = 5) }
+                .getOrDefault(emptyList())
+                .filterNot { it.id == conversation.id }
+                .take(3)
+        } else {
+            emptyList()
+        }
+    }
+    val openSetup: () -> Unit = { navController.navigate(Screen.Assistant) }
+    val updatePersonality: (String, Int) -> Unit = { key, intensity ->
+        vm.updateSettings(setting.copy(maginPersonality = key, psychoroastIntensity = intensity))
+    }
 
     val completionProviders = remember(assistant.workspaceId, conversation.workspaceCwd, workspaceRepository) {
         assistant.workspaceId?.let { workspaceId ->
@@ -421,44 +456,6 @@ private fun ChatPageContent(
                 )
             )
         }.orEmpty()
-    }
-
-    // Model and search live on the input bar (model chip, search icon). The handlers stay here.
-    val onUpdateSearchMode: (SearchMode) -> Unit = { mode ->
-        val current = setting.getCurrentAssistant()
-        val model = currentChatModel
-        vm.updateSettings(
-            setting.copy(
-                assistants = setting.assistants.map { assistant ->
-                    if (assistant.id == current.id) {
-                        assistant.copy(enableWebSearch = mode == SearchMode.LOCAL)
-                    } else {
-                        assistant
-                    }
-                },
-                providers = if (model == null) {
-                    setting.providers
-                } else {
-                    setting.providers.map { provider ->
-                        provider.editModel(
-                            model.copy(
-                                tools = if (mode == SearchMode.BUILT_IN) {
-                                    model.tools + BuiltInTools.Search
-                                } else {
-                                    model.tools - BuiltInTools.Search
-                                }
-                            )
-                        )
-                    }
-                },
-            )
-        )
-    }
-    val onUpdateChatModel: (Model) -> Unit = { model ->
-        vm.setConversationChatModel(model)
-    }
-    val onUpdateSearchService: (Int) -> Unit = { index ->
-        vm.updateSettings(setting.copy(searchServiceSelected = index))
     }
 
     TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
@@ -481,10 +478,54 @@ private fun ChatPageContent(
                 val messageQueue by vm.messageQueue.collectAsStateWithLifecycle()
                 val voiceState by vm.voiceSession.state.collectAsStateWithLifecycle()
                 ChatInput(
-                    onStartVoiceMode = onStartVoiceMode,
+                    onStartVoiceMode = {
+                        when {
+                            !setting.hasConfiguredModel() -> openSetup()
+                            setting.getSelectedASRProvider()?.supportsServerVadVoiceMode != true -> navController.navigate(Screen.SettingSpeech)
+                            else -> onStartVoiceMode()
+                        }
+                    },
+                    newChat = conversation.messageNodes.isEmpty(),
+                    agentMode = vm.agentMode,
+                    onAgentModeChange = vm::updateAgentMode,
+                    searchEnabled = assistant.enableWebSearch,
+                    onUpdateSearchMode = { mode ->
+                        vm.updateSettings(
+                            setting.copy(
+                                assistants = setting.assistants.map { item ->
+                                    if (item.id == assistant.id) {
+                                        item.copy(enableWebSearch = mode == SearchMode.LOCAL)
+                                    } else item
+                                },
+                                providers = setting.providers.map { provider ->
+                                    provider.copyProvider(
+                                        models = provider.models.map { model ->
+                                            if (model.id == currentChatModel?.id) {
+                                                model.copy(
+                                                    tools = if (mode == SearchMode.BUILT_IN) {
+                                                        model.tools + BuiltInTools.Search
+                                                    } else {
+                                                        model.tools - BuiltInTools.Search
+                                                    }
+                                                )
+                                            } else model
+                                        }
+                                    )
+                                },
+                            )
+                        )
+                    },
+                    onUpdateSearchService = { index ->
+                        if (index in setting.searchServices.indices) {
+                            vm.updateSettings(setting.copy(searchServiceSelected = index))
+                        }
+                    },
                     voiceState = voiceState,
                     onStopVoiceMode = vm.voiceSession::stop,
                     state = inputState,
+                    inputFocus = inputFocus,
+                    currentModel = currentChatModel,
+                    onSetup = openSetup,
                     messageQueue = messageQueue,
                     onRemoveQueuedMessage = vm::removeQueuedMessage,
                     onBeginEditQueuedMessage = vm::beginEditQueuedMessage,
@@ -498,30 +539,16 @@ private fun ChatPageContent(
                         vm.stopGeneration()
                     },
                     onSendClick = {
-                        // Settings.dummy() is still standing in for the real settings: nothing
-                        // resolves yet, so do nothing (the draft stays) rather than misreport.
-                        if (setting.init) return@ChatInput
-                        if (currentChatModel == null) {
-                            toaster.show(
-                                context.getString(R.string.chat_select_model_first),
-                                type = ToastType.Error,
-                            )
-                            // Dead-end fix: instead of only refusing, take the user to the
-                            // first-run checklist so they can see everything that still needs
-                            // setting up — and land on the "add a model" step.
-                            navController.navigate(Screen.GettingStarted)
-                            return@ChatInput
-                        }
                         if (inputState.isEditing()) {
                             vm.handleMessageEdit(
                                 parts = inputState.getContents(),
                                 messageId = inputState.editingMessage!!,
                             )
                         } else {
-                            vm.handleMessageSend(inputState.getContents())
+                            vm.handleMessageSend(inputState.getContents(), useTools = vm.agentMode)
                             scope.launch {
                                 delay(100.milliseconds)
-                                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                                chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
                             }
                         }
                         inputState.clearInput()
@@ -535,7 +562,7 @@ private fun ChatPageContent(
                         } else {
                             vm.handleMessageSend(content = inputState.getContents(), answer = false)
                             scope.launch {
-                                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                                chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
                             }
                         }
                         inputState.clearInput()
@@ -548,34 +575,13 @@ private fun ChatPageContent(
                                 inputState.clearInput()
                                 scope.launch {
                                     delay(100.milliseconds)
-                                    chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                                    chatListState.requestScrollToItem(conversation.messageNodes.size + 5)
                                 }
                             } else {
                                 toaster.show(context.getString(R.string.chat_interject_unavailable))
                             }
                         }
                     } else null,
-                    onUpdateAssistant = {
-                        vm.updateSettings(
-                            setting.copy(
-                                assistants = setting.assistants.map { assistant ->
-                                    if (assistant.id == it.id) {
-                                        it
-                                    } else {
-                                        assistant
-                                    }
-                                }
-                            )
-                        )
-                    },
-                    enableSearch = enableWebSearch,
-                    conversationChatModelId = conversation.chatModelId,
-                    onUpdateChatModel = onUpdateChatModel,
-                    onUpdateModelReasoningLevel = { model, level ->
-                        vm.setModelReasoningLevel(model, level)
-                    },
-                    onUpdateSearchMode = onUpdateSearchMode,
-                    onUpdateSearchService = onUpdateSearchService,
                     onMoreClick = {
                         showFilesSheet = true
                     },
@@ -601,7 +607,22 @@ private fun ChatPageContent(
             )
 
             Box(modifier = Modifier.fillMaxSize()) {
-                ChatList(
+                if (welcome) {
+                    MaginxWelcome(
+                        modifier = Modifier.padding(listInset).hazeSource(state = hazeState),
+                        onSetup = if (!setting.init && !setting.hasConfiguredModel()) openSetup else null,
+                        recentConversations = recentConversations,
+                        onRecentConversation = { recent ->
+                            navigateToChatPage(navController, chatId = recent.id)
+                        },
+                        onPrompt = { text ->
+                            // Starters are editable drafts, never auto-sent. Keep anything already typed.
+                            val draft = inputState.textContent.text.toString()
+                            inputState.setMessageText(if (draft.isBlank()) "$text " else "$text\n$draft")
+                            inputFocus.requestFocus()
+                        },
+                    )
+                } else ChatList(
                     innerPadding = listInset,
                     conversation = conversation,
                     turnFooters = turnFooters,
@@ -680,20 +701,9 @@ private fun ChatPageContent(
                         vm.saveConversationAsync()
                     },
                 )
-                val darkTheme = LocalDarkMode.current
                 // Fade scrims over the list: content dissolves as it slides under the top bar
                 // (top dissolve) and down into the floating input bar (bottom dissolve), while
                 // the liquid glass controls refract whatever passes behind them.
-                val photoShown = chatPhotoShown(
-                    effectiveBackground(
-                        darkTheme = darkTheme,
-                        background = assistant.background,
-                        darkBackground = assistant.darkBackground,
-                        lightBackground = assistant.lightBackground,
-                        mode = assistant.backgroundMode,
-                    ),
-                    assistant.useGradientBackground,
-                )
                 val topFade = titleBarFade(
                     darkTheme = darkTheme,
                     photoShown = photoShown,
@@ -713,7 +723,7 @@ private fun ChatPageContent(
                 } else {
                     innerPadding.calculateTopPadding() + 64.dp + topFadeExtension
                 }
-                if (!cleanLayout) {
+                if (!cleanLayout && !welcome) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -734,7 +744,7 @@ private fun ChatPageContent(
                 val bottomBarHeight = innerPadding.calculateBottomPadding()
                 val bottomFadeExtension = 48.dp
                 val bottomFadeHeight = bottomBarHeight + bottomFadeExtension
-                Box(
+                if (!welcome) Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -755,12 +765,21 @@ private fun ChatPageContent(
                         .fillMaxWidth()
                         .onSizeChanged { topBarHeightPx = it.height },
                 ) {
-                    if (setting.displaySetting.cleanLayout) {
+                    if (welcome) {
+                        MaginxHeader(
+                            settings = setting,
+                            bigScreen = bigScreen,
+                            onMenu = { scope.launch { drawerState.open() } },
+                            onSettings = { navController.navigate(Screen.Account) },
+                            onSelectPersonality = updatePersonality,
+                        )
+                    } else if (setting.displaySetting.cleanLayout) {
                         CleanTopBarPanel(settings = setting, hazeState = hazeState) {
                             CleanTopBar(
                                 settings = setting,
                                 conversation = conversation,
                                 turnFooters = turnFooters,
+                                onSelectPersonality = updatePersonality,
                                 drawerState = drawerState,
                                 bigScreen = bigScreen,
                                 previewMode = previewMode,
@@ -770,12 +789,14 @@ private fun ChatPageContent(
                         }
                     } else TopBar(
                         settings = setting,
+                        photoShown = photoShown,
                         conversation = conversation,
                         turnFooters = turnFooters,
                         bigScreen = bigScreen,
                         drawerState = drawerState,
                         hazeState = hazeState,
                         previewMode = previewMode,
+                        onSelectPersonality = updatePersonality,
                         onNewChat = {
                             navigateToChatPage(navController)
                         },
@@ -814,6 +835,7 @@ private fun ChatFilesPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val voiceState by vm.voiceSession.state.collectAsStateWithLifecycle()
+    val voiceNav = LocalNavController.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var showInjectionSheet by remember { mutableStateOf(false) }
@@ -868,15 +890,17 @@ private fun ChatFilesPickerSheet(
             onPickVideo = attachmentPickerActions.onPickVideo,
             onPickAudio = attachmentPickerActions.onPickAudio,
             onPickFile = attachmentPickerActions.onPickFile,
-            onStartVoiceMode = if (
-                setting.getSelectedASRProvider()?.supportsServerVadVoiceMode == true &&
-                voiceState.phase == VoicePhase.Off
-            ) {
+            onStartVoiceMode = if (voiceState.phase == VoicePhase.Off) {
                 {
                     dismissAll()
                     focusManager.clearFocus(force = true)
                     keyboardController?.hide()
-                    onStartVoiceMode()
+                    when {
+                        !setting.hasConfiguredModel() -> voiceNav.navigate(Screen.GettingStarted)
+                        setting.getSelectedASRProvider()?.supportsServerVadVoiceMode != true ->
+                            voiceNav.navigate(Screen.SettingSpeech)
+                        else -> onStartVoiceMode()
+                    }
                 }
             } else null,
         )
@@ -886,12 +910,14 @@ private fun ChatFilesPickerSheet(
 @Composable
 private fun TopBar(
     settings: Settings,
+    photoShown: Boolean,
     conversation: Conversation,
     turnFooters: Map<String, TurnFooter>,
     drawerState: DrawerState,
     hazeState: HazeState,
     bigScreen: Boolean,
     previewMode: Boolean,
+    onSelectPersonality: (String, Int) -> Unit,
     onClickMenu: () -> Unit,
     onNewChat: () -> Unit,
 ) {
@@ -901,6 +927,7 @@ private fun TopBar(
     val activity = LocalContext.current as ComponentActivity
     val drawerVm: ChatDrawerVM = koinViewModel(viewModelStoreOwner = activity)
 
+    val buttonHaze = hazeState.takeIf { photoShown || settings.displaySetting.enableBlurEffect }
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         navigationIcon = {
@@ -909,7 +936,7 @@ private fun TopBar(
                     onClick = {
                         scope.launch { drawerState.open() }
                     },
-                    hazeState = hazeState,
+                    hazeState = buttonHaze,
                 ) {
                     Icon(HugeIcons.Menu03, stringResource(R.string.menu))
                 }
@@ -920,16 +947,7 @@ private fun TopBar(
             val assistant = settings.getCurrentAssistant()
             val titleOnPhoto = looseTextNeedsPhotoPlate(
                 darkTheme = LocalDarkMode.current,
-                photoShown = chatPhotoShown(
-                    effectiveBackground(
-                        darkTheme = LocalDarkMode.current,
-                        background = assistant.background,
-                        darkBackground = assistant.darkBackground,
-                        lightBackground = assistant.lightBackground,
-                        mode = assistant.backgroundMode,
-                    ),
-                    assistant.useGradientBackground,
-                ),
+                photoShown = photoShown,
             )
             // API 31+: a frosted pill, the same full rounding as the glass buttons beside it.
             // Older devices keep the flat 0.86 plate.
@@ -964,29 +982,33 @@ private fun TopBar(
                 ) {
                     val model = settings.resolveChatModel(conversation.chatModelId, conversation.assistantId)
                     Text(
-                        text = conversation.title.ifBlank { stringResource(R.string.chat_page_new_chat) },
+                        text = conversation.title.ifBlank { stringResource(R.string.mx_chat) },
                         maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (model != null) {
                         // Aggregate conversation token consumption across all turns and tool calls.
                         // UsageLedger (turnFooters) is the ground truth (includes all tool loop steps);
                         // fallback to TokenBudgetTracker for legacy or imported conversations without ledger rows.
-                        val usedTokens = remember(turnFooters, conversation) {
-                            conversationUsedTokens(turnFooters, conversation)
-                        }
+                        // Avoid scanning the transcript for legacy token counts on each streaming
+                        // update when stats aren't displayed.
+                        val usedTokens = if (settings.displaySetting.showTokenUsage) {
+                            remember(turnFooters, conversation) {
+                                conversationUsedTokens(turnFooters, conversation)
+                            }
+                        } else null
                         // One Text ellipsizes from the end, so a long assistant or model name
                         // clips the count ("0 t..."). Same split as CleanTopBar: only the name may
                         // ellipsize. Custom measure, not weight, so the frosted pill still hugs the
                         // text instead of stretching to the title slot.
                         TopBarSubtitleLine(
-                            assistantName = assistant.name.ifBlank { stringResource(R.string.assistant_page_default_assistant) },
+                            assistantName = stringResource(R.string.mx_magin),
                             modelName = model.displayName,
                             usedTokens = usedTokens,
                             color = LocalContentColor.current.copy(0.65f),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
+                                fontSize = 11.sp,
                             ),
                         )
                     }
@@ -994,11 +1016,16 @@ private fun TopBar(
             }
         },
         actions = {
+            MaginPersonalitySelector(
+                selectedKey = settings.maginPersonality,
+                psychoroastIntensity = settings.psychoroastIntensity,
+                onSelect = onSelectPersonality,
+            )
             GlassTopBarButton(
                 onClick = {
                     onClickMenu()
                 },
-                hazeState = hazeState,
+                hazeState = buttonHaze,
             ) {
                 Icon(if (previewMode) HugeIcons.Cancel01 else HugeIcons.LeftToRightListBullet, stringResource(R.string.accessibility_chat_options))
             }
@@ -1007,7 +1034,7 @@ private fun TopBar(
                 onClick = {
                     onNewChat()
                 },
-                hazeState = hazeState,
+                hazeState = buttonHaze,
             ) {
                 Icon(HugeIcons.MessageAdd01, stringResource(R.string.chat_page_new_message))
             }
@@ -1015,16 +1042,17 @@ private fun TopBar(
     )
 }
 
-/**
- * The title bar keeps its transparent background (the conversation shows through); only the three
- * buttons get a glass disc each, so they stay legible over whatever scrolls behind them.
- */
+/** Avoid three live blur passes on every scroll unless requested or needed over a photo. */
 @Composable
 private fun GlassTopBarButton(
     onClick: () -> Unit,
-    hazeState: HazeState,
+    hazeState: HazeState?,
     content: @Composable () -> Unit,
 ) {
+    if (hazeState == null) {
+        IconButton(onClick = onClick) { content() }
+        return
+    }
     val glassStyle = rikkaGlassStyle(CircleShape, blurRadius = 12.dp, depth = 0.4f)
     Surface(
         onClick = onClick,
@@ -1062,16 +1090,21 @@ private fun GlassTopBarButton(
 private fun TopBarSubtitleLine(
     assistantName: String,
     modelName: String,
-    usedTokens: Long,
+    usedTokens: Long?,
     color: Color,
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
+    val label = topBarSubtitleName(assistantName, modelName)
+    if (usedTokens == null) {
+        Text(label, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
     Layout(
         modifier = modifier,
         content = {
             Text(
-                text = topBarSubtitleName(assistantName, modelName),
+                text = label,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,

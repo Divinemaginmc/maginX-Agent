@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +56,7 @@ import me.rerere.rikkahub.ui.components.ai.WorkspaceCwdPickerSheet
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.RikkaConfirmDialog
+import me.rerere.rikkahub.ui.components.ui.Select
 import me.rerere.rikkahub.ui.hooks.EditStateContent
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -333,6 +335,42 @@ private fun AssistantMemoryContent(
                         },
                         supportingContent = {
                             Text(stringResource(R.string.assistant_page_cold_memory_no_workspace_desc))
+                        },
+                        trailingContent = {
+                            if (workspaces.isNotEmpty()) {
+                                Select(
+                                    options = listOf<WorkspaceEntity?>(null) + workspaces,
+                                    selectedOption = null,
+                                    onOptionSelected = { selectedWorkspace ->
+                                        if (selectedWorkspace != null) {
+                                            val initializeDirectory = assistant.coldMemoryDir == null
+                                            onUpdateAssistant(
+                                                assistant.copy(
+                                                    workspaceId = kotlin.uuid.Uuid.parse(selectedWorkspace.id),
+                                                    coldMemoryDir = if (initializeDirectory) {
+                                                        DEFAULT_COLD_MEMORY_DIR_ABSOLUTE
+                                                    } else {
+                                                        assistant.coldMemoryDir
+                                                    },
+                                                )
+                                            )
+                                            if (initializeDirectory) {
+                                                scope.launch {
+                                                    runCatching {
+                                                        workspaceRepository.createDirectory(
+                                                            selectedWorkspace.id,
+                                                            WorkspaceStorageArea.FILES,
+                                                            DEFAULT_COLD_MEMORY_DIR_RELATIVE,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.width(156.dp),
+                                    optionToString = { it?.name ?: stringResource(R.string.assistant_page_cold_memory_choose_workspace) },
+                                )
+                            }
                         },
                     )
                 } else {

@@ -60,6 +60,8 @@ class GitHubReleaseChecker(
     sealed class CheckResult {
         data class Available(val current: String, val latest: Release) : CheckResult()
         data class UpToDate(val current: String, val latest: Release) : CheckResult()
+        /** GitHub returns 404 from /releases/latest when this repo has no published releases. */
+        data class NoPublishedRelease(val current: String) : CheckResult()
         data class Failed(val message: String) : CheckResult()
     }
 
@@ -69,7 +71,7 @@ class GitHubReleaseChecker(
             .get()
             .addHeader("Accept", "application/vnd.github+json")
             .addHeader("X-GitHub-Api-Version", "2022-11-28")
-            .addHeader("User-Agent", "rikkahub-agent/${BuildConfig.VERSION_NAME}")
+            .addHeader("User-Agent", "maginx-Agent/${BuildConfig.VERSION_NAME}")
             .build()
         val response = try {
             client.newCall(req).execute()
@@ -78,6 +80,12 @@ class GitHubReleaseChecker(
             return@withContext CheckResult.Failed("network error: ${t.message ?: t.javaClass.simpleName}")
         }
         response.use { resp ->
+            // The repository currently distributes builds as GitHub Actions artifacts rather
+            // than GitHub Releases. The public /releases/latest endpoint returns 404 when no
+            // release exists; that is an expected empty state, not a failed network check.
+            if (resp.code == 404) {
+                return@withContext CheckResult.NoPublishedRelease(BuildConfig.VERSION_NAME)
+            }
             if (!resp.isSuccessful) {
                 return@withContext CheckResult.Failed("github responded ${resp.code}")
             }
@@ -106,6 +114,13 @@ class GitHubReleaseChecker(
     suspend fun fetchUpdateInfo(): UpdateInfo = when (val result = check()) {
         is CheckResult.Available -> result.latest.toUpdateInfo()
         is CheckResult.UpToDate -> result.latest.toUpdateInfo()
+        is CheckResult.NoPublishedRelease -> UpdateInfo(
+            version = result.current,
+            publishedAt = "",
+            changelog = "",
+            downloads = emptyList(),
+            releaseUnavailable = true,
+        )
         is CheckResult.Failed -> throw IllegalStateException(result.message)
     }
 
@@ -150,7 +165,7 @@ class GitHubReleaseChecker(
 
     companion object {
         /** The fork's own repository — releases here are the ones this build can install. */
-        const val DEFAULT_REPO = "wuyhong715/rikkahub-agent-pure"
+        const val DEFAULT_REPO = "Divinemaginmc/maginX-Agent"
     }
 }
 

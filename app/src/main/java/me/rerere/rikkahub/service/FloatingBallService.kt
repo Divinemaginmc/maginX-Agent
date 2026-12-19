@@ -102,7 +102,6 @@ class FloatingBallService : Service(), KoinComponent {
         private const val PREF_X = "floating_ball_x"
         private const val PREF_Y = "floating_ball_y"
         private const val LONG_PRESS_MS = 420L
-        private const val BALL_SIZE_DP = 56
 
         /** Used only if the app theme cannot be resolved; the default look follows the theme. */
         private const val FALLBACK_BALL_COLOR = 0xFF6750A4.toInt()
@@ -234,6 +233,8 @@ class FloatingBallService : Service(), KoinComponent {
 
     /** Style the current overlay was built with; a settings change to another style rebuilds it. */
     private var shownStyle: FloatingBallStyle? = null
+    /** Diameter currently applied to the round overlay; the capsule remains content-sized. */
+    private var shownSizeDp: Int? = null
 
     /** Capsule status line: when the running turn started, and how long the last one took. */
     private var workingSinceMs: Long? = null
@@ -360,6 +361,11 @@ class FloatingBallService : Service(), KoinComponent {
                         tuckIntoEdge()
                     } else if (hidden) {
                         refreshTuckedAlpha()
+                    }
+                    if (settings.floatingBallStyle == FloatingBallStyle.ORIGINAL &&
+                        shownSizeDp != settings.floatingBallSizeDp
+                    ) {
+                        resizeRoundBall(settings.floatingBallSizeDp)
                     }
                     if (!hidden) {
                         scheduleIdle()
@@ -513,8 +519,10 @@ class FloatingBallService : Service(), KoinComponent {
         if (ballView != null) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val density = resources.displayMetrics.density
-        val size = (BALL_SIZE_DP * density).toInt()
-        val style = settingsStore.settingsFlow.value.floatingBallStyle
+        val currentSettings = settingsStore.settingsFlow.value
+        val sizeDp = currentSettings.floatingBallSizeDp.coerceIn(44, 76)
+        val size = (sizeDp * density).toInt()
+        val style = currentSettings.floatingBallStyle
 
         val container: View = when (style) {
             FloatingBallStyle.ORIGINAL -> HaloBallView(this)
@@ -568,6 +576,7 @@ class FloatingBallService : Service(), KoinComponent {
         ballView = container
         ballParams = params
         shownStyle = style
+        shownSizeDp = sizeDp.takeIf { style == FloatingBallStyle.ORIGINAL }
         isShowing = true
         // Paint colour + icon from the current theme / user picks (never hard-coded).
         applyAppearance()
@@ -579,6 +588,26 @@ class FloatingBallService : Service(), KoinComponent {
         spawnBall()
     }
 
+    /** Apply a size preference to the live round overlay without rebuilding or waking a tucked ball. */
+    private fun resizeRoundBall(sizeDp: Int) {
+        val view = ballView as? HaloBallView ?: return
+        val params = ballParams ?: return
+        val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        val boundedDp = sizeDp.coerceIn(44, 76)
+        if (shownSizeDp == boundedDp) return
+        shownSizeDp = boundedDp
+        val px = (boundedDp * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        params.width = px
+        params.height = px
+        runCatching { wm.updateViewLayout(view, params) }
+            .onFailure { Log.w(TAG, "resize floating ball failed", it) }
+        view.requestLayout()
+        view.post {
+            if (ballView !== view) return@post
+            if (hidden) tuckIntoEdge() else snapToEdge(wm, view, params)
+        }
+    }
+
     private fun hideBall() {
         val view = ballView ?: return
         // Removing the window drops its exclusion rects anyway; cleared first so a view that
@@ -587,6 +616,7 @@ class FloatingBallService : Service(), KoinComponent {
         ballView = null
         ballParams = null
         shownStyle = null
+        shownSizeDp = null
         isShowing = false
         working = false
         unseenDone = false
@@ -691,7 +721,8 @@ class FloatingBallService : Service(), KoinComponent {
 
     private fun renderEmoji(text: String): Bitmap? = runCatching {
         if (text.isBlank()) return@runCatching null
-        val side = (BALL_SIZE_DP * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val side = (settingsStore.settingsFlow.value.floatingBallSizeDp.coerceIn(44, 76) *
+            resources.displayMetrics.density).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -776,7 +807,8 @@ class FloatingBallService : Service(), KoinComponent {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-        val target = (BALL_SIZE_DP * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val target = (settingsStore.settingsFlow.value.floatingBallSizeDp.coerceIn(44, 76) *
+            resources.displayMetrics.density).toInt().coerceAtLeast(1)
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) {
             sample *= 2

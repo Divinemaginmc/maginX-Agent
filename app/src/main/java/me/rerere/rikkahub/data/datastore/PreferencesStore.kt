@@ -32,6 +32,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.PollinationsClassic
 import me.rerere.ai.registry.ModelRegistry
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.AssistantResolver
@@ -269,6 +270,7 @@ class SettingsStore(
 
         // Floating ball (always-available quick chat)
         val FLOATING_BALL_ENABLED = booleanPreferencesKey("floating_ball_enabled")
+        val FLOATING_BALL_SIZE_DP = intPreferencesKey("floating_ball_size_dp")
         val FLOATING_BALL_IDLE_SECONDS = intPreferencesKey("floating_ball_idle_seconds")
         val FLOATING_BALL_HIDDEN_ALPHA = intPreferencesKey("floating_ball_hidden_alpha")
         // Empty string = follow the app theme; otherwise an ARGB int as text.
@@ -280,6 +282,8 @@ class SettingsStore(
 
         // AI logging
         val AI_LOG_LEVEL = stringPreferencesKey("ai_log_level")
+        val MAGIN_PERSONALITY = stringPreferencesKey("magin_personality")
+        val PSYCHOROAST_INTENSITY = intPreferencesKey("psychoroast_intensity")
 
         // 提示词注入
         val MODE_INJECTIONS = stringPreferencesKey("mode_injections")
@@ -396,6 +400,7 @@ class SettingsStore(
                 preferences[WEB_SERVER_ACCESS_PASSWORD] = settings.webServerAccessPassword
                 preferences[WEB_SERVER_LOCALHOST_ONLY] = settings.webServerLocalhostOnly
                 preferences[FLOATING_BALL_ENABLED] = settings.floatingBallEnabled
+                preferences[FLOATING_BALL_SIZE_DP] = settings.floatingBallSizeDp.coerceIn(44, 76)
                 preferences[FLOATING_BALL_IDLE_SECONDS] = settings.floatingBallIdleSeconds.coerceIn(0, 60)
                 preferences[FLOATING_BALL_HIDDEN_ALPHA] = settings.floatingBallHiddenAlpha.coerceIn(10, 100)
                 preferences[FLOATING_BALL_COLOR] = settings.floatingBallColor?.toString() ?: ""
@@ -403,6 +408,8 @@ class SettingsStore(
                 preferences[FLOATING_BALL_STYLE] = settings.floatingBallStyle.key
                 preferences[FLOATING_BALL_TUCK_STYLE] = settings.floatingBallTuckStyle.key
                 preferences[AI_LOG_LEVEL] = settings.aiLogLevel.preferenceName
+                preferences[MAGIN_PERSONALITY] = settings.maginPersonality
+                preferences[PSYCHOROAST_INTENSITY] = settings.psychoroastIntensity.coerceIn(1, 5)
                 preferences[BACKUP_REMINDER_CONFIG] = JsonInstant.encodeToString(settings.backupReminderConfig)
                 preferences[LAUNCH_COUNT] = settings.launchCount
             }
@@ -430,7 +437,7 @@ class SettingsStore(
                     }
                 } ?: emptyList(),
                 chatModelId = preferences[SELECT_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
-                    ?: DEFAULT_AUTO_MODEL_ID,
+                    ?: DEFAULT_MAGINX_AUTO_MODEL_ID,
                 fastModelId = preferences[FAST_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
                     ?: DEFAULT_AUTO_MODEL_ID,
                 fastModelReasoningLevel = preferences[FAST_MODEL_REASONING_LEVEL]
@@ -440,7 +447,8 @@ class SettingsStore(
                     ?: DEFAULT_AUTO_MODEL_ID,
                 enableSuggestion = preferences[ENABLE_SUGGESTION] != false,
                 errorCardAutoDismiss = preferences[ERROR_CARD_AUTO_DISMISS] == true,
-                imageGenerationModelId = preferences[IMAGE_GENERATION_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: Uuid.random(),
+                imageGenerationModelId = preferences[IMAGE_GENERATION_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+                    ?: PollinationsClassic.imageModel.id,
                 videoGenerationModelId = preferences[VIDEO_GENERATION_MODEL]?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: Uuid.random(),
                 titlePrompt = preferences[TITLE_PROMPT] ?: DEFAULT_TITLE_PROMPT,
                 translatePrompt = preferences[TRANSLATION_PROMPT] ?: DEFAULT_TRANSLATION_PROMPT,
@@ -522,7 +530,7 @@ class SettingsStore(
                         preferences[SUB_AGENT_DISPATCH_PROFILE] ?: ""
                     )
                 }.getOrDefault(SubAgentDispatchProfile.NEVER),
-                dynamicColor = preferences[DYNAMIC_COLOR] != false,
+                dynamicColor = preferences[DYNAMIC_COLOR] == true,
                 themeId = preferences[THEME_ID] ?: PresetThemes[0].id,
                 customThemes = preferences[CUSTOM_THEMES]?.let { raw ->
                     runCatching { JsonInstant.decodeFromString<List<CustomTheme>>(raw) }.getOrElse {
@@ -586,7 +594,7 @@ class SettingsStore(
                     }
                 } ?: emptyList(),
                 selectedTTSProviderId = preferences[SELECTED_TTS_PROVIDER]?.let { runCatching { Uuid.parse(it) }.getOrNull() }
-                    ?: DEFAULT_SYSTEM_TTS_ID,
+                    ?: DEFAULT_MAGINX_TTS_ID,
                 defaultTTSPlaybackSpeed = preferences[DEFAULT_TTS_PLAYBACK_SPEED]?.coerceIn(0.5f, 2.0f) ?: 1.0f,
                 asrProviders = preferences[ASR_PROVIDERS]?.let { raw ->
                     runCatching { JsonInstant.decodeFromString<List<ASRProviderSetting>>(raw) }.getOrElse {
@@ -619,6 +627,7 @@ class SettingsStore(
                 webServerAccessPassword = preferences[WEB_SERVER_ACCESS_PASSWORD] ?: "",
                 webServerLocalhostOnly = preferences[WEB_SERVER_LOCALHOST_ONLY] == true,
                 floatingBallEnabled = preferences[FLOATING_BALL_ENABLED] == true,
+                floatingBallSizeDp = (preferences[FLOATING_BALL_SIZE_DP] ?: 56).coerceIn(44, 76),
                 floatingBallIdleSeconds = preferences[FLOATING_BALL_IDLE_SECONDS] ?: 3,
                 floatingBallHiddenAlpha = preferences[FLOATING_BALL_HIDDEN_ALPHA] ?: 50,
                 floatingBallColor = preferences[FLOATING_BALL_COLOR]?.takeIf { it.isNotBlank() }?.toIntOrNull(),
@@ -626,6 +635,8 @@ class SettingsStore(
                 floatingBallStyle = FloatingBallStyle.fromKey(preferences[FLOATING_BALL_STYLE]),
                 floatingBallTuckStyle = FloatingBallTuckStyle.fromKey(preferences[FLOATING_BALL_TUCK_STYLE]),
                 aiLogLevel = AiLogLevel.fromPreference(preferences[AI_LOG_LEVEL]),
+                maginPersonality = preferences[MAGIN_PERSONALITY] ?: "auto",
+                psychoroastIntensity = (preferences[PSYCHOROAST_INTENSITY] ?: 3).coerceIn(1, 5),
                 backupReminderConfig = preferences[BACKUP_REMINDER_CONFIG]?.let { raw ->
                     runCatching { JsonInstant.decodeFromString<BackupReminderConfig>(raw) }.getOrElse {
                         Log.w(TAG, "Failed to decode backupReminderConfig, using default", it)
@@ -664,6 +675,14 @@ class SettingsStore(
             if (aicoreIndex > 0) {
                 val aicoreRow = providers.removeAt(aicoreIndex)
                 providers.add(0, aicoreRow)
+            }
+            // Drop the previous Magin X-branded Kilo experiment from persisted installs.
+            // It used the same stable starter-model ID, which now resolves to Magin X's own proxy.
+            providers.removeAll {
+                it.id == Uuid.parse("c32dbf53-e468-42a8-8ecf-055c4a392a6a") &&
+                    it is ProviderSetting.OpenAI &&
+                    it.name == "Magin X Free AI" &&
+                    it.baseUrl.trimEnd('/') == "https://ai-gateway.kilo.ai/api/v1"
             }
             DEFAULT_PROVIDERS.forEach { defaultProvider ->
                 if (defaultProvider.id in deletedDefaultIds) return@forEach
@@ -714,9 +733,10 @@ class SettingsStore(
             // pin agent-core. Users who deliberately added other skills are untouched.
             assistants = assistants.map { assistant ->
                 val isDefault = DEFAULT_ASSISTANTS.any { it.id == assistant.id }
-                if (isDefault && assistant.enabledSkills.isEmpty()) {
-                    assistant.copy(enabledSkills = setOf("agent-core"))
-                } else assistant
+                val branded = if (isDefault && assistant.name == "Maginx") assistant.copy(name = "Magin X") else assistant
+                if (isDefault && branded.enabledSkills.isEmpty()) {
+                    branded.copy(enabledSkills = setOf("agent-core"))
+                } else branded
             }.toMutableList()
             // One-shot additive enable for newly-bundled default-on skills. Each name is added
             // to every default assistant exactly once, tracked in autoEnabledDefaultSkills, so a
@@ -732,6 +752,30 @@ class SettingsStore(
                 }.toMutableList()
             }
             val newAutoEnabled = it.autoEnabledDefaultSkills + DEFAULT_AUTO_ENABLED_SKILLS
+            // Older installs defaulted to RikkaHub Auto or the temporary Kilo route. Move
+            // only those defaults to Magin X's server-side router; preserve explicit choices.
+            val rikkaNeedsSetup = providers.filterIsInstance<ProviderSetting.OpenAI>().any {
+                it.baseUrl.trimEnd('/') == "https://api.rikka-ai.com/v1" && it.apiKey.isBlank()
+            }
+            val moveLegacyDefaultToMaginX =
+                (it.chatModelId == DEFAULT_AUTO_MODEL_ID && rikkaNeedsSetup) ||
+                    it.chatModelId == DEFAULT_MAGINX_AUTO_MODEL_ID
+            val chatModelId = if (moveLegacyDefaultToMaginX) DEFAULT_MAGINX_AUTO_MODEL_ID else it.chatModelId
+            if (moveLegacyDefaultToMaginX) {
+                assistants = assistants.map { assistant ->
+                    if (assistant.id in DEFAULT_ASSISTANTS_IDS &&
+                        (assistant.chatModelId == DEFAULT_AUTO_MODEL_ID ||
+                            assistant.chatModelId == DEFAULT_MAGINX_AUTO_MODEL_ID)) {
+                        assistant.copy(chatModelId = DEFAULT_MAGINX_AUTO_MODEL_ID)
+                    } else assistant
+                }.toMutableList()
+            }
+            val hadMaginXVoice = it.ttsProviders.any { provider -> provider.id == DEFAULT_MAGINX_TTS_ID }
+            val selectedTTSProviderId = if (!hadMaginXVoice && it.selectedTTSProviderId == DEFAULT_SYSTEM_TTS_ID) {
+                DEFAULT_MAGINX_TTS_ID
+            } else {
+                it.selectedTTSProviderId
+            }
             val ttsProviders = it.ttsProviders.ifEmpty { DEFAULT_TTS_PROVIDERS }.toMutableList()
             DEFAULT_TTS_PROVIDERS.forEach { defaultTTSProvider ->
                 if (ttsProviders.none { provider -> provider.id == defaultTTSProvider.id }) {
@@ -739,9 +783,11 @@ class SettingsStore(
                 }
             }
             it.copy(
+                chatModelId = chatModelId,
                 providers = providers,
                 assistants = assistants,
                 autoEnabledDefaultSkills = newAutoEnabled,
+                selectedTTSProviderId = selectedTTSProviderId,
                 ttsProviders = ttsProviders,
             )
         }
@@ -752,8 +798,21 @@ class SettingsStore(
             val validLorebookIds = settings.lorebooks.map { it.id }.toSet()
             val validQuickMessageIds = settings.quickMessages.map { it.id }.toSet()
             val asrProviders = settings.asrProviders.distinctBy { it.id }
+            val dedupedProviders = settings.providers.distinctBy { it.id }
+            val configuredImageModelExists = dedupedProviders.any { provider ->
+                provider.models.any { it.id == settings.imageGenerationModelId }
+            }
+            val defaultImageModelId = dedupedProviders
+                .firstOrNull { it.id == DEFAULT_POLLINATIONS_IMAGE_PROVIDER_ID && it.enabled }
+                ?.models?.firstOrNull()?.id
+            val imageGenerationModelId = when {
+                configuredImageModelExists -> settings.imageGenerationModelId
+                defaultImageModelId != null -> defaultImageModelId
+                else -> settings.imageGenerationModelId
+            }
             settings.copy(
-                providers = settings.providers.distinctBy { it.id }.map { provider ->
+                imageGenerationModelId = imageGenerationModelId,
+                providers = dedupedProviders.map { provider ->
                     when (provider) {
                         is ProviderSetting.OpenAI -> provider.copy(
                             models = provider.models.distinctBy { model -> model.id }
@@ -990,7 +1049,7 @@ class SettingsStore(
 data class Settings(
     @Transient
     val init: Boolean = false,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val themeId: String = PresetThemes[0].id,
     val customThemes: List<CustomTheme> = emptyList(),
     val developerMode: Boolean = false,
@@ -1000,7 +1059,7 @@ data class Settings(
     val chatModelId: Uuid = Uuid.random(),
     val fastModelId: Uuid = Uuid.random(),
     val fastModelReasoningLevel: ReasoningLevel = ReasoningLevel.AUTO,
-    val imageGenerationModelId: Uuid = Uuid.random(),
+    val imageGenerationModelId: Uuid = PollinationsClassic.imageModel.id,
     val videoGenerationModelId: Uuid = Uuid.random(),
     val titlePrompt: String = DEFAULT_TITLE_PROMPT,
     val translateModeId: Uuid = Uuid.random(),
@@ -1108,6 +1167,8 @@ data class Settings(
      * SYSTEM_ALERT_WINDOW and a persistent foreground service, so it stays strictly opt-in.
      */
     val floatingBallEnabled: Boolean = false,
+    /** Diameter in dp of the round floating ball. Capsule layout keeps its own content-driven size. */
+    val floatingBallSizeDp: Int = 56,
     /**
      * Seconds the ball can stay untouched before it tucks itself into the screen edge (only half
      * of it remains visible, dimmed). Touching it wakes it back up without opening the panel.
@@ -1131,6 +1192,10 @@ data class Settings(
     /** Round ball only: slim edge handle (default, as before) or the ball half off-screen. */
     val floatingBallTuckStyle: FloatingBallTuckStyle = FloatingBallTuckStyle.HANDLE,
     val aiLogLevel: AiLogLevel = AiLogLevel.INFO,
+    /** Globally selected Magin X chat personality; `auto` adapts its approach message by message. */
+    val maginPersonality: String = "auto",
+    /** PSYCHOROAST-only sharpness control, clamped to 1..5. */
+    val psychoroastIntensity: Int = 3,
     /**
      * Hide error cards after 5 seconds. Off by default: the card carries the explanation a
      * non-technical user needs, and 5s is not enough to read it.
@@ -1214,10 +1279,10 @@ data class DisplaySetting(
     val useAppIconStyleLoadingIndicator: Boolean = true,
     /** Null = not chosen yet: follow [useAppIconStyleLoadingIndicator] (see resolveLoadingIndicatorStyle). */
     val loadingIndicatorStyle: LoadingIndicatorStyle? = null,
-    val showUserAvatar: Boolean = true,
+    val showUserAvatar: Boolean = false,
     val showAssistantBubble: Boolean = false,
     val bubbleOpacity: Float = 1.0f,
-    // 简洁布局：扁平顶栏 + 两行输入框。默认关，关时与原来完全一致。
+    // 简洁布局：扁平顶栏 + 可调面板。
     val cleanLayout: Boolean = false,
     // 简洁布局输入框液态玻璃材质。关时为扁平单色卡片。默认开。
     val cleanLayoutGlass: Boolean = true,
@@ -1241,7 +1306,7 @@ data class DisplaySetting(
      * Off restores the old always-`createdAt` behaviour. Default on.
      */
     val showMessageEndTime: Boolean = true,
-    val showTokenUsage: Boolean = true,
+    val showTokenUsage: Boolean = false,
     val showThinkingContent: Boolean = true,
     val autoCloseThinking: Boolean = true,
     // 思考/工具步骤组折叠时尾部保留几步，0 = 只显示一行标题。默认 2 即原来的行为。
@@ -1475,38 +1540,27 @@ internal val DEFAULT_AUTO_ENABLED_SKILLS = setOf("autonomous-agent")
 internal val DEFAULT_ASSISTANTS = listOf(
     Assistant(
         id = DEFAULT_ASSISTANT_ID,
-        name = "",
+        chatModelId = DEFAULT_MAGINX_AUTO_MODEL_ID,
+        name = "Magin X",
+        useAssistantAvatar = true,
         systemPrompt = "",
+        enableMemory = true,
         // The agent-core skill bundle (SOUL/HEARTBEAT/TOOLS) ships with the app and is what
-        // teaches every model "you are running on RikkaHub, here are the tools, here is how
+        // teaches every model "you are running on maginx-Agent, here are the tools, here is how
         // to avoid loops". Auto-enabling it on default assistants means new users get an
         // agent-aware model out of the box without having to discover the skill toggle.
         enabledSkills = setOf("agent-core") + DEFAULT_AUTO_ENABLED_SKILLS,
     ),
-    Assistant(
-        id = Uuid.parse("3d47790c-c415-4b90-9388-751128adb0a0"),
-        name = "",
-        systemPrompt = """
-            You are a helpful assistant, called {{char}}, based on model {{model_name}}.
 
-            ## Info
-            - Date: {{cur_date}}
-            - Locale: {{locale}}
-            - Timezone: {{timezone}}
-            - Device Info: {{device_info}}
-            - System Version: {{system_version}}
-            - User Nickname: {{user}}
-
-            ## Hint
-            - If the user does not specify a language, reply in the user's primary language.
-            - Remember to use Markdown syntax for formatting, and use latex for mathematical expressions.
-        """.trimIndent(),
-        enabledSkills = setOf("agent-core") + DEFAULT_AUTO_ENABLED_SKILLS,
-    ),
 )
 
+val DEFAULT_MAGINX_TTS_ID = Uuid.parse("18d4bf2e-8f3a-4cc1-9d75-5b3cf3d2a706")
 val DEFAULT_SYSTEM_TTS_ID = Uuid.parse("026a01a2-c3a0-4fd5-8075-80e03bdef200")
 private val DEFAULT_TTS_PROVIDERS = listOf(
+    TTSProviderSetting.MaginXVoice(
+        id = DEFAULT_MAGINX_TTS_ID,
+        name = "Magin X Voice",
+    ),
     TTSProviderSetting.SystemTTS(
         id = DEFAULT_SYSTEM_TTS_ID,
         name = "",

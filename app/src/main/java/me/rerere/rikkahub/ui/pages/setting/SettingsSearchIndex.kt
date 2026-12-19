@@ -142,7 +142,6 @@ fun settingsSearchIndex(
     nested(uiParent, uiRoute, appearance, R.string.setting_display_page_clean_layout_top_height_title, R.string.setting_display_page_clean_layout_top_height_desc)
     nested(uiParent, uiRoute, appearance, R.string.setting_display_page_clean_layout_bottom_padding_title, R.string.setting_display_page_clean_layout_bottom_padding_desc)
     nested(uiParent, uiRoute, appearance, R.string.setting_display_page_clean_layout_bottom_opacity_title)
-    nested(uiParent, uiRoute, appearance, R.string.setting_display_page_drawer_capsules_title, R.string.setting_display_page_drawer_capsules_desc)
     nested(uiParent, uiRoute, appearance, R.string.setting_display_page_show_user_avatar_title, R.string.setting_display_page_show_user_avatar_desc)
     nested(uiParent, uiRoute, appearance, R.string.setting_display_page_show_assistant_bubble_title, R.string.setting_display_page_show_assistant_bubble_desc)
     nested(uiParent, uiRoute, appearance, R.string.setting_display_page_bubble_opacity_title)

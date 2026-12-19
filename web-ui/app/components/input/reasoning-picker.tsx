@@ -219,6 +219,7 @@ export function ReasoningPickerButton({ disabled = false, className }: Reasoning
           type="button"
           variant="ghost"
           size="sm"
+          aria-label={`${t("reasoning.title")}: ${localPreset.label}`}
           disabled={!canUse || loading}
           className={cn(
             "h-8 rounded-full px-2.5 text-sm font-normal text-muted-foreground hover:text-foreground",
@@ -226,7 +227,6 @@ export function ReasoningPickerButton({ disabled = false, className }: Reasoning
           )}
         >
           <ReasoningIcon level={localLevel} className="size-3.5" />
-          <span className="hidden sm:block">{localPreset.label}</span>
           <span className="hidden sm:block">
             {loading ? (
               <LoaderCircle className="size-3.5 animate-spin" />

@@ -13,6 +13,8 @@ import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.PollinationsClassic
+import me.rerere.rikkahub.maginid.MAGIN_AI_PROXY_BASE_URL
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import kotlin.uuid.Uuid
@@ -21,8 +23,49 @@ val DEFAULT_AUTO_MODEL_ID = Uuid.parse("b7055fb4-39f9-4042-a88a-0d80ed76cf08")
 val DEFAULT_CODEX_PROVIDER_ID = Uuid.parse("7ce7e322-b995-4b0c-9d48-42e08dcfcdda")
 val DEFAULT_GROK_PROVIDER_ID = Uuid.parse("8f3e1d20-4b6a-4c9e-a1f2-9d5c7e0b3a44")
 val DEFAULT_GEMINI_OAUTH_PROVIDER_ID = Uuid.parse("2b6c1f84-73ad-4e35-b0c7-1a9e4d5f8c21")
+val DEFAULT_MAGINX_PROXY_PROVIDER_ID = Uuid.parse("d5f44a84-e9b6-41ce-9f22-23c8aa6e375f")
+val DEFAULT_POLLINATIONS_IMAGE_PROVIDER_ID = Uuid.parse("6c9d7521-c858-42b4-8e13-62481010e5c7")
+val DEFAULT_MAGINX_AUTO_MODEL_ID = Uuid.parse("e610933d-1296-4d99-9430-36dcde0c5324")
 
 val DEFAULT_PROVIDERS = listOf(
+    // Magin X chat requests go through the server-side router. Provider API keys remain in
+    // Supabase function secrets and are never bundled into the Android client.
+    ProviderSetting.OpenAI(
+        id = DEFAULT_MAGINX_PROXY_PROVIDER_ID,
+        name = "Magin X AI",
+        baseUrl = "$MAGIN_AI_PROXY_BASE_URL/auto/v1",
+        apiKey = "",
+        enabled = true,
+        builtIn = true,
+        includeHistoryReasoning = false,
+        models = listOf(
+            Model(
+                id = DEFAULT_MAGINX_AUTO_MODEL_ID,
+                modelId = "maginx-auto",
+                displayName = "Magin X Auto",
+                abilities = listOf(ModelAbility.TOOL),
+                supportedParameters = listOf("tools"),
+            ),
+        ),
+        shortDescription = { Text("Magin X Cloud · secure automatic routing") },
+    ),
+    // Free keyless image entry for the classic Pollinations endpoint. Its anonymous tier is
+    // deliberately labeled with the 45-second/IP limit; gen.pollinations.ai image generation
+    // uses API keys, so this entry routes only to image.pollinations.ai's Classic API.
+    ProviderSetting.OpenAI(
+        id = DEFAULT_POLLINATIONS_IMAGE_PROVIDER_ID,
+        name = PollinationsClassic.PROVIDER_NAME,
+        baseUrl = PollinationsClassic.BASE_URL,
+        apiKey = "",
+        enabled = true,
+        builtIn = true,
+        includeHistoryReasoning = false,
+        models = listOf(PollinationsClassic.imageModel),
+        description = {
+            Text("Keyless Pollinations Classic image generation. Free, one image per 45 seconds per IP, up to 768px.")
+        },
+        shortDescription = { Text("Keyless image generation · rate limited") },
+    ),
     ProviderSetting.AICore(
         // On-device provider sits at the top of the list so the agent's primary surface for
         // privacy-conscious / offline use is the first thing users see.
@@ -72,12 +115,9 @@ val DEFAULT_PROVIDERS = listOf(
             Text("On-device - llama.cpp")
         },
     ),
-    // All built-in providers ship DISABLED by default. New installs start with zero
-    // network-egress paths so a freshly-installed app can never make an LLM call (or
-    // bill any account) until the user explicitly enables a provider AND adds an API
-    // key. Existing users keep their per-provider enabled state — PreferencesStore's
-    // merge only re-copies builtIn/description/shortDescription back from defaults,
-    // not enabled (same pattern as the AICore default-off comment above).
+    // Paid/keyed provider presets remain disabled by default. Magin X AI and the
+    // explicitly keyless Pollinations Classic image endpoint are the remote defaults;
+    // existing users keep their own per-provider enabled state when built-ins are merged.
     ProviderSetting.OpenAI(
         id = Uuid.parse("a8d2d463-e8c0-41f2-b89e-f5eb8e716cce"),
         name = "RikkaHub",

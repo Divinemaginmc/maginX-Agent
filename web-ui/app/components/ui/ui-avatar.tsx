@@ -1,3 +1,4 @@
+import { orb } from "~/brand";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { resolveFileUrl } from "~/lib/files";
 import type { AssistantAvatar } from "~/types";
@@ -37,7 +38,7 @@ function getAvatarImage(avatar?: AssistantAvatar | null): string | null {
 }
 
 export function UIAvatar({ name, avatar, size = "default", className }: UIAvatarProps) {
-  const imageUrl = getAvatarImage(avatar);
+  const imageUrl = getAvatarImage(avatar) ?? (name === "Maginx" && !avatar?.content ? orb : null);
   const fallback = getAvatarFallback(name, avatar);
 
   // Radix Avatar keeps image loading state on the root; force remount when source changes.

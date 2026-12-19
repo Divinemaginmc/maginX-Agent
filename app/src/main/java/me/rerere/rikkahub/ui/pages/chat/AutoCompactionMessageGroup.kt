@@ -26,7 +26,9 @@ internal data class AutoCompactionMessageGroup(
     val id: Uuid = nodes.first().id
     val terminalNode: MessageNode = nodes.last()
 
-    val displayMessage: UIMessage = terminalNode.currentMessage.copy(
+    // Only a user turn embedded between two assistant halves is an interjection.
+    // Ordinary messages must retain their original attachments, metadata and identity.
+    val displayMessage: UIMessage = if (nodes.size == 1) terminalNode.currentMessage else terminalNode.currentMessage.copy(
         parts = nodes.flatMap { node ->
             val message = node.currentMessage
             if (message.role == MessageRole.USER) {
@@ -101,4 +103,27 @@ internal fun List<MessageNode>.groupAutomaticCompactionMessages(): List<AutoComp
         index++
     }
     return groups
+}
+
+/** Conversation snapshots are immutable. The final role is the only property of the
+ * final node used by the grouping lookahead. Any prefix change (including a branch
+ * switch or favorite) invalidates the fast path, even when IDs are unchanged. */
+internal class ChatGroupCache {
+    private var previous = emptyList<MessageNode>()
+    private var groups = emptyList<AutoCompactionMessageGroup>()
+
+    fun resolve(nodes: List<MessageNode>): List<AutoCompactionMessageGroup> {
+        if (nodes === previous) return groups
+        val tailOnly = nodes.isNotEmpty() && nodes.size == previous.size &&
+            nodes.last().currentMessage.role == previous.last().currentMessage.role &&
+            (0 until nodes.lastIndex).all { nodes[it] === previous[it] }
+        groups = if (tailOnly) {
+            val tail = groups.last().nodes.dropLast(1) + nodes.last()
+            groups.dropLast(1) + AutoCompactionMessageGroup(tail)
+        } else {
+            nodes.groupAutomaticCompactionMessages()
+        }
+        previous = nodes
+        return groups
+    }
 }

@@ -112,12 +112,33 @@
     "load_more": "加载更多..."
   },
   "web_auth_gate": {
-    "title": "Web API 已锁定",
-    "description": "请输入访问密码以继续使用内置网页客户端。",
+    "title": "连接到手机",
+    "description": "请输入在安卓设备上 maginx-Agent 的网页服务器设置中指定的访问密码。",
     "password_placeholder": "访问密码",
     "password_required": "请输入访问密码。",
     "unlock": "解锁",
     "unlocking": "正在解锁...",
     "unlock_failed": "Web API 解锁失败。"
+  },
+  "maginx": {
+    "timestamps": "显示时间",
+    "model": "本地模型",
+    "installed": "已安装",
+    "missing": "未安装 · 在服务器运行 npm run setup:local",
+    "check": "检查连接",
+    "checking": "检查中…",
+    "unavailable": "无法连接服务器",
+    "folders": "文件夹",
+    "source": "源代码",
+    "settings": "设置",
+    "history": "聊天记录",
+    "new_chat": "新对话",
+    "send_on_enter": "回车发送",
+    "storage": "对话保存在此浏览器中。消息和文本附件会发送至应用服务器生成回复。",
+    "phone": "通过已连接的 Android 设备处理对话。",
+    "disclaimer": "Maginx 也可能会犯错。请核实重要信息。",
+    "cancel": "取消",
+    "save": "保存",
+    "confirm_delete": "删除"
   }
 }

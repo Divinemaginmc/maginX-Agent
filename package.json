@@ -1,4 +1,13 @@
 {
+  "scripts": {
+    "dev": "npm --prefix web-ui run dev",
+    "setup": "npx --yes pnpm@10.34.10 --dir web-ui install --frozen-lockfile && npm run setup:local",
+    "test": "npm --prefix web-ui test",
+    "typecheck": "npm --prefix web-ui run typecheck",
+    "setup:local": "npm --prefix web-ui run setup:local",
+    "build": "npm --prefix web-ui run build:standalone",
+    "preview": "npm --prefix web-ui run preview"
+  },
   "dependencies": {
     "@types/ink": "^2.0.3"
   }

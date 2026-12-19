@@ -50,7 +50,24 @@ class ChatCompletionsToolSchemaTest {
         assertFalse(parameters.containsKey("required"))
     }
 
-    private fun buildRequest(tool: Tool): JsonObject {
+    @Test
+    fun `Kilo Auto Free sends tools only when enabled for regular and streamed chat`() {
+        val starter = requireNotNull(KeylessGateway.KILO.starter())
+        val tool = Tool(name = "time_info", description = "Time", execute = { emptyList() })
+        for (stream in listOf(false, true)) {
+            val request = buildRequest(tool, starter, stream)
+            assertEquals("kilo-auto/free", request["model"]?.jsonPrimitive?.content)
+            assertEquals(1, request["tools"]?.jsonArray?.size)
+            val chatOnly = starter.copy(abilities = emptyList())
+            assertFalse(buildRequest(tool, chatOnly, stream).containsKey("tools"))
+        }
+    }
+
+    private fun buildRequest(
+        tool: Tool,
+        model: Model = Model(modelId = "test-model", abilities = listOf(ModelAbility.TOOL)),
+        stream: Boolean = false,
+    ): JsonObject {
         val method = ChatCompletionsAPI::class.java.getDeclaredMethod(
             "buildChatCompletionRequest",
             List::class.java,
@@ -64,14 +81,11 @@ class ChatCompletionsToolSchemaTest {
             api,
             listOf(UIMessage.user("Use the get_current_time tool.")),
             TextGenerationParams(
-                model = Model(
-                    modelId = "test-model",
-                    abilities = listOf(ModelAbility.TOOL),
-                ),
+                model = model,
                 tools = listOf(tool),
             ),
-            ProviderSetting.OpenAI(),
-            false,
+            KeylessGateway.KILO.provider(),
+            stream,
         ) as JsonObject
     }
 }

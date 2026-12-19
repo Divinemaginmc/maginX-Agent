@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import dayjs from "dayjs";
-import { Circle, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "~/components/ui/button";
@@ -90,8 +90,8 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
     }
 
     const requestId = ++requestIdRef.current;
+    setSearching(true);
     const timer = window.setTimeout(() => {
-      setSearching(true);
       setError(null);
 
       api
@@ -117,6 +117,7 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
     }, 250);
 
     return () => {
+      requestIdRef.current++;
       window.clearTimeout(timer);
     };
   }, [open, query, t]);
@@ -129,7 +130,7 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
           {t("conversation_search.search_conversations")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[80svh] max-w-xl overflow-hidden p-0">
+      <DialogContent aria-describedby={undefined} className="gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogTitle className="sr-only">
           {t("conversation_search.search_conversations")}
         </DialogTitle>
@@ -137,7 +138,8 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
         <div className="flex items-center gap-2 border-b px-4 py-3">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <input
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            aria-label={t("conversation_search.search_conversations")}
+            className="min-w-0 flex-1 bg-transparent pr-6 text-base outline-none placeholder:text-muted-foreground"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -147,7 +149,7 @@ export function ConversationSearchButton({ onSelect }: ConversationSearchButtonP
           />
         </div>
 
-        <ScrollArea className="h-[420px]">
+        <ScrollArea className="h-[min(420px,60dvh)]">
           <div className="p-2">
             {searching ? (
               <div className="px-2 py-6 text-center text-sm text-muted-foreground">

@@ -31,7 +31,7 @@ import me.rerere.ai.ui.UIMessagePart
 fun checkAppUpdatesTool(checker: GitHubReleaseChecker): Tool = Tool(
     name = "check_app_updates",
     description = """
-        Check GitHub Releases for a newer version of rikkahub-agent than the one currently
+        Check GitHub Releases for a newer version of maginx-Agent than the one currently
         installed. Read-only. Returns the current version, the latest tag, whether an update
         is available, the release URL, and the release body for context. Use when the user
         asks "any updates?" or to schedule a periodic update reminder via cron.
@@ -52,6 +52,13 @@ fun checkAppUpdatesTool(checker: GitHubReleaseChecker): Tool = Tool(
                 put("update_available", false)
                 put("current", result.current)
                 put("latest", result.latest.tag_name)
+            }
+            is GitHubReleaseChecker.CheckResult.NoPublishedRelease -> buildJsonObject {
+                put("update_available", false)
+                put("release_available", false)
+                put("current", result.current)
+                put("message", "No public GitHub release has been published yet.")
+                put("builds_url", "https://github.com/Divinemaginmc/maginX-Agent/actions/workflows/build.yml")
             }
             is GitHubReleaseChecker.CheckResult.Failed -> buildJsonObject {
                 put("error", "check_failed")

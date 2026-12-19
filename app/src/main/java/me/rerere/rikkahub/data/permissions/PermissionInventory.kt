@@ -185,7 +185,9 @@ object PermissionInventory {
                 description = context.getString(R.string.perm_desc_custom),
                 status = if (granted) Status.GRANTED else Status.DENIED,
                 group = Group.Runtime,
-                grant = GrantAction.Runtime(perm),
+                // The declaring app (for example Termux) is not installed, so this permission
+                // cannot be requested here. A future permission setup wizard must skip it.
+                grant = GrantAction.None,
             )
         }
 

@@ -7,12 +7,15 @@
     "thinking_seconds": "思考了 {{seconds}} 秒"
   },
   "chat_message": {
+    "copied": "已复制",
+    "copy_failed": "无法复制消息。",
     "copy_image": "图片",
     "copy_video": "视频",
     "copy_audio": "音频",
     "copy_document": "文档",
     "copy_tool": "工具",
     "regenerate_from_user_confirm": "将从这条用户消息重新生成，确认继续吗？",
+    "delete_version": "删除此版本和后续消息吗？其他版本将保留。",
     "delete_confirm": "确认删除这条消息吗？",
     "copy_message": "复制消息",
     "copy": "复制",

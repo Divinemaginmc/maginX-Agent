@@ -53,7 +53,7 @@ fun SettingsSearchPage(vm: SettingVM = koinViewModel()) {
         settingsSearchIndex(
             developerMode = settings.developerMode,
             hubStyle = settings.displaySetting.settingsHubStyle,
-        )
+        ).filterNot { it.route in relocatedRoutes }
     }
     val filtered = remember(entries, query) {
         val q = query.trim()

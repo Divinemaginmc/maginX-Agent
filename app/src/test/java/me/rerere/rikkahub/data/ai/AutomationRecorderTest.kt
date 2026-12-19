@@ -47,6 +47,20 @@ class AutomationRecorderTest {
     }
 
     @Test
+    fun `failed-only app attempts are not persisted as learned playbooks`() {
+        AutomationRecorder.recordEntry("com.instagram.android", "launch_app")
+        AutomationRecorder.recordAction(
+            "com.instagram.android",
+            ".MainActivity",
+            "click",
+            "text=\"Wrong target\"",
+            false,
+        )
+
+        assertTrue(AutomationRecorder.drain().isEmpty())
+    }
+
+    @Test
     fun `reset drops everything, so a turn cannot leak into the next`() {
         AutomationRecorder.recordEntry("com.tencent.mm", "launch_app")
         AutomationRecorder.reset()

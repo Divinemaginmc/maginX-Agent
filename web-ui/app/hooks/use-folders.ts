@@ -50,7 +50,8 @@ export function useFolders(currentAssistantId: string | null): UseFoldersResult 
   // Reset selection and reload folders whenever the assistant changes.
   React.useEffect(() => {
     setSelectedFolderId(null);
-    void refreshFolders();
+    if (!currentAssistantId) return;
+    void refreshFolders().catch((error) => console.error("Failed to load folders:", error));
   }, [currentAssistantId, refreshFolders]);
 
   // Live folder updates for the current assistant (create/rename/delete from any client).

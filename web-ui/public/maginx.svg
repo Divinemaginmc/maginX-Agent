@@ -1,0 +1,29 @@
+<svg viewBox="0 0 104 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>maginx-Agent</title>
+  <defs>
+    <linearGradient id="rise" x1="30" y1="8" x2="9" y2="76" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1831C9"/>
+      <stop offset=".61" stop-color="#2962FE"/>
+      <stop offset="1" stop-color="#409BFF"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="29" y1="8" x2="57" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#51B8FF"/>
+      <stop offset=".48" stop-color="#4276FF"/>
+      <stop offset="1" stop-color="#172ACA"/>
+    </linearGradient>
+    <linearGradient id="tip" x1="72" y1="10" x2="91" y2="77" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1B2BCB"/>
+      <stop offset=".68" stop-color="#4C48FF"/>
+      <stop offset="1" stop-color="#7665FC"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="82" y1="6" x2="44" y2="71" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#63CAFF"/>
+      <stop offset=".44" stop-color="#427EFF"/>
+      <stop offset="1" stop-color="#2739EF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#rise)" d="M3 63 21 15C26 2 43 1 48 16L24 71C18 85 -3 79 3 63Z"/>
+  <path fill="url(#fold)" d="M21 15C26 1 44 2 49 16L63 54 53 68Q44 68 42 62L28 20Q25 11 21 15Z"/>
+  <path fill="url(#tip)" d="M67 26 70 17C75 4 92 4 94 20L102 65C105 81 82 84 79 69L72 29Z"/>
+  <path fill="url(#beam)" d="M42 62Q46 69 51 57L68 15C73 3 88 3 92 13Q87 9 83 21L63 64C58 75 46 74 42 62Z"/>
+</svg>

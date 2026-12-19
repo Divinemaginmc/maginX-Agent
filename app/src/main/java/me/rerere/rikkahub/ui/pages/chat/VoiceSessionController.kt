@@ -108,8 +108,9 @@ class VoiceSessionController(
                     capture?.cancelAndJoin()
                     capture = null
                     asr = null
-                    mutableState.update { it.copy(phase = VoicePhase.Speaking) }
-                    speak(replies.removeFirst())
+                    val reply = replies.removeFirst()
+                    mutableState.update { it.copy(phase = VoicePhase.Speaking, transcript = reply) }
+                    speak(reply)
                     delay(300) // Let the loudspeaker's tail decay before opening the microphone.
                     continue
                 }

@@ -67,6 +67,16 @@ class MessageQueueTest {
     }
 
     @Test
+    fun `tool mode is captured on each queued turn`() {
+        val queue = MessageQueue()
+        queue.enqueue(text("normal"), useTools = false)
+        queue.enqueue(text("agent"), useTools = true)
+
+        assertFalse(queue.takeNext()!!.useTools)
+        assertTrue(queue.takeNext()!!.useTools)
+    }
+
+    @Test
     fun `editing the head blocks later messages and keeps its position`() {
         val queue = MessageQueue()
         queue.enqueue(text("first"))

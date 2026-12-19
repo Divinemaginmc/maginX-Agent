@@ -22,6 +22,8 @@ import me.rerere.asr.ASRProviderSetting
 import me.rerere.asr.providers.DashScopeASRController
 import me.rerere.asr.providers.VolcengineASRController
 import me.rerere.asr.providers.OpenAIRealtimeASRController
+import me.rerere.ai.provider.ModelType
+import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getSelectedASRProvider
 import me.rerere.rikkahub.data.datastore.getSelectedTTSProvider
@@ -64,10 +66,13 @@ fun rememberVoiceModeStarter(vm: ChatVM, settings: Settings): () -> Unit {
     }
 
     val start: () -> Unit = {
+        val model = vm.currentChatModel.value
         val blocked = when {
             provider == null -> context.getString(R.string.chat_page_voice_configure_asr)
             !provider.supportsServerVadVoiceMode -> context.getString(R.string.chat_page_voice_unsupported_asr)
-            vm.currentChatModel.value == null -> context.getString(R.string.chat_page_voice_select_model)
+            model == null || model.type != ModelType.CHAT ||
+                model.findProvider(settings.providers, checkOverwrite = false)?.enabled != true ->
+                context.getString(R.string.chat_page_voice_select_model)
             asr.state.value.isRecording -> context.getString(R.string.chat_page_voice_finish_dictation)
             vm.messageQueue.value.paused && vm.messageQueue.value.messages.isNotEmpty() ->
                 context.getString(R.string.chat_page_voice_resume_queue)

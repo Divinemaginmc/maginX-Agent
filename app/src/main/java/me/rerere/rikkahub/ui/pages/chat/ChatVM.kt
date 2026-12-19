@@ -81,9 +81,19 @@ class ChatVM(
 
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
+    /** Composer mode applies to newly queued text and voice turns; existing behavior defaults to Agent. */
+    var agentMode by mutableStateOf(true)
+        private set
+
+    fun updateAgentMode(enabled: Boolean) {
+        agentMode = enabled
+    }
+
+    // The share belongs to this back-stack entry, not each recomposition after setup.
+    var appliedShare: Pair<String?, List<android.net.Uri>>? = null
 
     val voiceSession = VoiceSessionController(viewModelScope, context::getString) {
-        chatService.enqueueVoiceMessage(_conversationId, it)
+        chatService.enqueueVoiceMessage(_conversationId, it, useTools = agentMode)
     }
 
     // 异步任务 (从ChatService获取，响应式)
@@ -160,7 +170,7 @@ class ChatVM(
 
     val conversationJobs = chatService
         .getConversationJobs()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
 
     init {
         // 添加对话引用
@@ -193,8 +203,11 @@ class ChatVM(
 
     // 当前模型: 与输入栏模型选择器同一条解析链 (对话覆盖 → 对话所属助手 → 全局默认),
     // 发送拦截据此判断, 不能只看助手/全局默认而漏掉对话覆盖
-    val currentChatModel: StateFlow<Model?> = combine(settings, conversation) { s, conv ->
-        s.resolveChatModel(conv.chatModelId, conv.assistantId)
+    val currentChatModel: StateFlow<Model?> = combine(
+        settings,
+        conversation.map { it.chatModelId to it.assistantId }.distinctUntilChanged(),
+    ) { s, (modelId, assistantId) ->
+        s.resolveChatModel(modelId, assistantId)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // 错误状态
@@ -296,10 +309,14 @@ class ChatVM(
      * @param content 消息内容
      * @param answer 是否触发消息生成，如果为false，则仅添加消息到消息列表中
      */
-    fun handleMessageSend(content: List<UIMessagePart>,answer: Boolean = true) {
+    fun handleMessageSend(
+        content: List<UIMessagePart>,
+        answer: Boolean = true,
+        useTools: Boolean = agentMode,
+    ) {
         if (content.isEmptyInputMessage()) return
 
-        chatService.sendMessage(_conversationId, content, answer)
+        chatService.sendMessage(_conversationId, content, answer, useTools = useTools)
     }
 
     /**

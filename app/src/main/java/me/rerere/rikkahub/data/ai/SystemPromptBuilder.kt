@@ -19,7 +19,8 @@ class SystemPromptBuilder {
     /**
      * Returns the system prompt split into `(stable, volatile)`.
      * - stable: assistant prompt + tool cost guidance + tool prompts.
-     * - volatile: memory + recent chats + per-call addendum.
+     * - volatile: memory + recent chats + per-call addendum and policies. The personality override
+     *   is appended last so style cannot outrank safety, truth, or privacy.
      * Either may be blank.
      */
     fun buildSections(
@@ -29,6 +30,7 @@ class SystemPromptBuilder {
         toolPrompts: List<String> = emptyList(),
         systemAddendum: String? = null,
         policyPrompt: String = "",
+        personalityOverridePrompt: String = "",
     ): Pair<String, String> {
         val stable = buildString {
             if (assistantPrompt.isNotBlank()) append(assistantPrompt)
@@ -56,6 +58,10 @@ class SystemPromptBuilder {
                 if (isNotEmpty()) appendLine()
                 append(policyPrompt)
             }
+            if (personalityOverridePrompt.isNotBlank()) {
+                if (isNotEmpty()) appendLine()
+                append(personalityOverridePrompt)
+            }
         }.trim()
 
         return stable to volatile
@@ -70,9 +76,16 @@ class SystemPromptBuilder {
         toolPrompts: List<String> = emptyList(),
         systemAddendum: String? = null,
         policyPrompt: String = "",
+        personalityOverridePrompt: String = "",
     ): String {
         val (stable, volatile) = buildSections(
-            assistantPrompt, memoryPrompt, recentChatsPrompt, toolPrompts, systemAddendum, policyPrompt
+            assistantPrompt,
+            memoryPrompt,
+            recentChatsPrompt,
+            toolPrompts,
+            systemAddendum,
+            policyPrompt,
+            personalityOverridePrompt,
         )
         return listOf(stable, volatile).filter { it.isNotBlank() }.joinToString("\n")
     }

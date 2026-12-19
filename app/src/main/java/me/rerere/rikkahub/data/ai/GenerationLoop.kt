@@ -39,6 +39,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.providers.openai.ResponseStreamErrorException
 import me.rerere.ai.registry.ModelRegistry
@@ -62,7 +63,9 @@ import me.rerere.rikkahub.data.ai.transformers.onGenerationFinish
 import me.rerere.rikkahub.data.ai.transformers.transforms
 import me.rerere.rikkahub.data.ai.transformers.visualTransforms
 import me.rerere.rikkahub.data.ai.limits.ToolRuntimeLimits
+import me.rerere.rikkahub.data.ai.tools.PROVIDER_MAX_TOOL_COUNT
 import me.rerere.rikkahub.data.ai.tools.ToolExecutionRetryPolicy
+import me.rerere.rikkahub.data.ai.tools.limitProviderTools
 import me.rerere.rikkahub.data.ai.tools.buildMemoryTools
 import me.rerere.rikkahub.data.ai.tools.truncateToolResult
 import me.rerere.rikkahub.data.datastore.NetworkSetting
@@ -703,6 +706,7 @@ class GenerationLoop(
     ): Flow<GenerationChunk> = flow {
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
         val providerImpl = providerManager.getProviderByType(provider)
+        val chatOnly = KeylessGateway.chatOnly(provider, model)
 
         // Replay safety: scan the input messages for tools that were Approved + began
         // execution but never produced output (process killed mid-execute). Without this
@@ -750,7 +754,17 @@ class GenerationLoop(
 
             Log.i(TAG, "streamText: start step #$stepIndex (${model.id})")
 
+            // Check if we have tool calls ready to continue after user interaction.
+            val pendingTools = messages.lastOrNull()?.getTools()?.filter {
+                it.canResumeExecution
+            } ?: emptyList()
+
             val toolsInternal = buildList {
+                // Even memory tools contribute instructions to the system prompt. Don't offer
+                // or dispatch any on a text-only turn, including after an approval resumes.
+                if (chatOnly && pendingTools.isEmpty()) {
+                    return@buildList
+                }
                 Log.i(TAG, "generateInternal: build tools($assistant)")
                 if (assistant.enableMemory) {
                     val memoryAssistantId = if (assistant.useGlobalMemory) {
@@ -773,11 +787,17 @@ class GenerationLoop(
                 }
                 addAll(tools)
             }
-
-            // Check if we have tool calls ready to continue after user interaction.
-            val pendingTools = messages.lastOrNull()?.getTools()?.filter {
-                it.canResumeExecution
-            } ?: emptyList()
+            // Provider-compatible hard stop: OpenAI-compatible APIs reject tool definitions
+            // beyond this limit. ChatService progressively catalogs
+            // large MCP inventories first; this final guard also covers memory and other
+            // tool sources without ever sending an invalid request.
+            val toolsForRequest = limitProviderTools(toolsInternal)
+            if (toolsForRequest.size < toolsInternal.size) {
+                Log.w(
+                    TAG,
+                    "generateText: limiting model tool schemas from ${toolsInternal.size} to $PROVIDER_MAX_TOOL_COUNT",
+                )
+            }
 
             // Mixed-state guard: if the last message has tools STILL in Pending (waiting
             // on user approval keyboard) but nothing canResumeExecution, the existing
@@ -863,7 +883,7 @@ class GenerationLoop(
                         providerImpl = providerImpl,
                         stepIndex = stepIndex,
                         provider = provider,
-                        tools = toolsInternal,
+                        tools = toolsForRequest,
                         memories = memories ?: emptyList(),
                         stream = assistant.streamOutput,
                         processingStatus = processingStatus,
@@ -1287,9 +1307,9 @@ class GenerationLoop(
                         // this is the self-diagnosing surface for a server that connects and
                         // lists tools but contributes zero entries to the dispatch list, e.g.
                         // a newly mcp_add-ed server never enabled for this assistant).
-                        val toolDef = toolsInternal.find { toolDef -> toolDef.name == tool.toolName }
+                        val toolDef = toolsForRequest.find { toolDef -> toolDef.name == tool.toolName }
                         if (toolDef == null) {
-                            Log.w(TAG, "tool ${tool.toolName} not found among ${toolsInternal.size} tools available this turn")
+                            Log.w(TAG, "tool ${tool.toolName} not found among ${toolsForRequest.size} tools exposed this turn")
                             executedTools += tool.copy(
                                 output = listOf(
                                     UIMessagePart.Text(
@@ -1297,11 +1317,11 @@ class GenerationLoop(
                                             put("error", JsonPrimitive("tool_not_found"))
                                             put(
                                                 "detail",
-                                                JsonPrimitive("Tool '${tool.toolName}' was called but is not among the tools available this turn."),
+                                                JsonPrimitive("Tool '${tool.toolName}' was called but is not among the tools exposed this turn."),
                                             )
                                             put(
                                                 "tools_available_this_turn",
-                                                JsonPrimitive(toolsInternal.joinToString(", ") { it.name }.take(1500)),
+                                                JsonPrimitive(toolsForRequest.joinToString(", ") { it.name }.take(1500)),
                                             )
                                         })
                                     )
@@ -1517,7 +1537,7 @@ class GenerationLoop(
             Handler(Looper.getMainLooper()).post {
                 Toast.makeText(
                     context.applicationContext,
-                    "RikkaHub: skipped auto-return because you switched apps. (Safety feature)",
+                    "maginx-Agent: skipped auto-return because you switched apps. (Safety feature)",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1575,12 +1595,23 @@ class GenerationLoop(
         val internalMessages = buildList {
             // Conversation-level system prompt override (upstream): when the assistant
             // allows it and the conversation supplies one, it replaces the assistant prompt.
-            val effectiveSystemPrompt =
+            val effectiveBaseSystemPrompt =
                 if (assistant.allowConversationSystemPrompt && !conversationSystemPrompt.isNullOrBlank()) {
                     conversationSystemPrompt
                 } else {
                     assistant.systemPrompt
                 }
+            // The product personality is additive, so it still applies when a conversation has
+            // its own system-prompt override instead of silently disappearing in that case.
+            val personality = MaginPersonality.fromKey(settings.maginPersonality)
+            val personalityPrompt = personality.systemPrompt(settings.psychoroastIntensity)
+            val memoryBehaviorPrompt = if (assistant.enableMemory) MaginMemoryPrompt.text else ""
+            val effectiveSystemPrompt = listOf(
+                effectiveBaseSystemPrompt,
+                personalityPrompt,
+                memoryBehaviorPrompt,
+            ).filter { it.isNotBlank() }
+                .joinToString("\n\n")
             val memoryPrompt = if (assistant.enableMemory) {
                 buildMemoryPrompt(memories = memories)
             } else ""
@@ -1588,15 +1619,21 @@ class GenerationLoop(
                 buildRecentChatsPrompt(assistant, conversationRepo)
             } else ""
             val toolPrompts = tools.map { tool -> tool.systemPrompt(model, messages) }
-            // Split into stable (assistant + tools) and volatile (memory + recent chats +
-            // addendum) so prompt caching survives memory injection: the stable part is the
-            // cached prefix, the volatile part sits after it. See SystemPromptBuilder.
+            val latestUserMessage = messages.asReversed()
+                .firstOrNull { it.role == MessageRole.USER }
+                ?.parts.orEmpty()
+                .filterIsInstance<UIMessagePart.Text>()
+                .joinToString("\n") { it.text }
+            // Keep memory, recent chats, the per-call addendum, and final personality safety
+            // boundary volatile. This preserves a stable cached prefix while keeping the boundary
+            // after user-controlled and retrieved content. See SystemPromptBuilder.
             val (stableSystem, volatileSystem) = systemPromptBuilder.buildSections(
                 assistantPrompt = effectiveSystemPrompt,
                 memoryPrompt = memoryPrompt,
                 recentChatsPrompt = recentChatsPrompt,
                 toolPrompts = toolPrompts,
                 systemAddendum = systemAddendum,
+                personalityOverridePrompt = MaginPersonality.priorityPrompt(latestUserMessage),
             )
             val systemParts = buildList {
                 if (stableSystem.isNotBlank()) add(UIMessagePart.Text(stableSystem))
@@ -1645,9 +1682,11 @@ class GenerationLoop(
 
         val preStreamMessages = messages
         var messages: List<UIMessage> = preStreamMessages
+        // Never forward private assistant headers or body overrides to an anonymous gateway.
+        val publicGateway = provider is ProviderSetting.OpenAI && KeylessGateway.from(provider) != null
         val params = TextGenerationParams(
             model = model,
-            temperature = assistant.temperature,
+            temperature = MaginPersonality.fromKey(settings.maginPersonality).temperature(assistant.temperature),
             topP = assistant.topP,
             maxTokens = assistant.maxTokens,
             // Auto-retry is forced on: retrying a transient network failure is strictly better
@@ -1661,11 +1700,11 @@ class GenerationLoop(
             reasoningLevel = conversationId?.let { ConversationReasoningOverrides.get(it) }
                 ?: model.reasoningLevel
                 ?: assistant.reasoningLevel,
-            customHeaders = buildList {
+            customHeaders = if (publicGateway) emptyList() else buildList {
                 addAll(assistant.customHeaders)
                 addAll(model.customHeaders)
             },
-            customBody = buildList {
+            customBody = if (publicGateway) emptyList() else buildList {
                 addAll(assistant.customBodies)
                 addAll(model.customBodies)
             },

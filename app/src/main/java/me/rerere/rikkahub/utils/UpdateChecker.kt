@@ -63,7 +63,7 @@ class UpdateChecker(
                     .get()
                     .addHeader(
                         "User-Agent",
-                        "RikkaHub $currentVersionName #${BuildConfig.VERSION_CODE}"
+                        "maginx-Agent $currentVersionName #${BuildConfig.VERSION_CODE}"
                     )
                     .build()
             ).await()
@@ -123,7 +123,8 @@ data class UpdateInfo(
     val version: String,
     val publishedAt: String,
     val changelog: String,
-    val downloads: List<UpdateDownload>
+    val downloads: List<UpdateDownload>,
+    val releaseUnavailable: Boolean = false,
 )
 
 /**

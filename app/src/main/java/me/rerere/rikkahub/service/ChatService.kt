@@ -44,6 +44,9 @@ import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
+import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.providers.openai.KeylessGateway
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.ToolApprovalState
@@ -84,6 +87,7 @@ import me.rerere.rikkahub.data.ai.ToolSurfaceResolver
 import me.rerere.rikkahub.data.ai.TranslationHandler
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.tools.TOOL_CATALOG_MAX_SUMMARY_CHARS
+import me.rerere.rikkahub.data.ai.tools.shouldAutoCatalogMcp
 import me.rerere.rikkahub.data.ai.tools.ToolActivationState
 import me.rerere.rikkahub.data.ai.tools.ToolCatalog
 import me.rerere.rikkahub.data.ai.tools.ToolCatalogEntry
@@ -185,6 +189,15 @@ private const val MIN_AUTOMATIC_TAIL_BUDGET_TOKENS = 512
  * without turning Room into the stream's bottleneck.
  */
 private const val STREAMING_PERSIST_INTERVAL_MS = 500L
+
+private fun Throwable.isRateLimitFailure(): Boolean =
+    generateSequence(this) { it.cause }
+        .take(8)
+        .any { cause ->
+            val text = (cause.message.orEmpty() + " " + cause.toString()).lowercase()
+            listOf("429", "rate limit", "rate_limit", "too many requests", "quota exceeded", "resource exhausted")
+                .any(text::contains)
+        }
 
 private fun Throwable.isContextLimitError(): Boolean {
     val markers = listOf(
@@ -954,12 +967,17 @@ class ChatService(
         dispatchNextQueuedMessage(conversationId)
     }
 
-    fun sendMessage(conversationId: Uuid, content: List<UIMessagePart>, answer: Boolean = true) {
+    fun sendMessage(
+        conversationId: Uuid,
+        content: List<UIMessagePart>,
+        answer: Boolean = true,
+        useTools: Boolean = true,
+    ) {
         if (content.isEmptyInputMessage()) return
         val session = getOrCreateSession(conversationId)
         synchronized(session) {
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
-            session.messageQueue.enqueue(content, answer)
+            session.messageQueue.enqueue(content, answer, useTools = useTools)
             dispatchNextQueuedMessage(conversationId)
         }
     }
@@ -1008,7 +1026,11 @@ class ChatService(
     }
 
     /** Enqueue immediately; the result belongs to this item even after edits or later turns. */
-    fun enqueueVoiceMessage(conversationId: Uuid, text: String): Deferred<String?> {
+    fun enqueueVoiceMessage(
+        conversationId: Uuid,
+        text: String,
+        useTools: Boolean = true,
+    ): Deferred<String?> {
         val session = getOrCreateSession(conversationId)
         val reply = CompletableDeferred<String?>()
         synchronized(session) {
@@ -1020,7 +1042,7 @@ class ChatService(
                 message.parts.any { it is UIMessagePart.Tool && it.isPending }
             }) { context.getString(R.string.chat_page_voice_tools_before_resume) }
             if (session.messageQueue.state.value.messages.isEmpty()) session.messageQueue.resume()
-            session.messageQueue.enqueue(listOf(UIMessagePart.Text(text)), reply = reply)
+            session.messageQueue.enqueue(listOf(UIMessagePart.Text(text)), reply = reply, useTools = useTools)
             dispatchNextQueuedMessage(conversationId)
         }
         return reply
@@ -1082,13 +1104,14 @@ class ChatService(
                 // result as a synthetic assistant message — skipping the LLM entirely.
                 // Conservative: any match failure (tool throws, no result) falls back to the
                 // normal LLM path. Headless conversations and non-text messages are skipped.
-                val routedHandled = if (answer)
+                val routedHandled = if (answer && queued.useTools)
                     tryFastPathRoute(conversationId, processedContent, withUser, assistant)
                 else false
 
-                // 开始补全 — only if router didn't handle the turn
+                // 开始补全 — only if router didn't handle the turn. A normal-chat turn
+                // withholds the tool surface for this queued message only.
                 if (answer && !routedHandled) {
-                    handleMessageComplete(conversationId)
+                    handleMessageComplete(conversationId, useTools = queued.useTools)
                 }
 
                 queued.reply?.completeWith(runCatching {
@@ -1677,6 +1700,12 @@ class ChatService(
         // (routed) model continues from the partial assistant text left by the
         // failed generation, instead of starting over.
         continuationFromPartial: Boolean = false,
+        // Auto keeps the same ranked candidate pool across retries, including enabled
+        // models that were not explicitly favorited.
+        routeModelIds: List<Uuid>? = null,
+        // Per-user-turn switch selected in the chat composer; default preserves all existing
+        // callers (regeneration, approval resumes and headless flows) as tool-enabled.
+        useTools: Boolean = true,
     ) {
         // A generation is one "turn" for read_window_tree's snapshot: within it a re-read can be
         // answered with "unchanged" or a delta, but a diff never spans two turns — so a model
@@ -1693,10 +1722,31 @@ class ChatService(
             conversationAssistantId = initialConversation.assistantId,
             currentAssistantId = settings.assistantId,
         ).assistant
-        val model = resolveGenerationModel(settings, initialConversation, overrideModelId)
+        val requestedModel = resolveGenerationModel(settings, initialConversation, overrideModelId)
             ?: throw IllegalStateException(
                 "No chat model selected. Pick one in Settings → Default models, or send /model in Telegram."
             )
+        val routedModelIds = routeModelIds ?: if (requestedModel.id == DEFAULT_AUTO_MODEL_ID) {
+            (settings.favoriteModels + settings.providers.asSequence()
+                .filter { it.enabled }
+                .flatMap { it.models.asSequence() }
+                .filter { it.type == ModelType.CHAT && it.id != DEFAULT_AUTO_MODEL_ID }
+                .map { it.id }
+                .toList()).distinct()
+        } else null
+        val model = if (requestedModel.id == DEFAULT_AUTO_MODEL_ID) {
+            modelRouter.nextRouteCandidate(
+                favorites = routedModelIds.orEmpty(),
+                findModel = { id -> settings.findModelById(id) },
+                isUsable = { candidate ->
+                    candidate.id != DEFAULT_AUTO_MODEL_ID && candidate.type == ModelType.CHAT &&
+                        candidate.findProvider(settings.providers)?.enabled == true
+                },
+                exclude = setOf(DEFAULT_AUTO_MODEL_ID),
+            ) ?: throw IllegalStateException(
+                "Auto has no available models. Enable a provider and add or favorite a chat model in Settings → Providers."
+            )
+        } else requestedModel
         // Defence against an upstream-Settings bug where disabling all providers can leave
         // the assistant's chatModelId pointing at a model whose provider has enabled=false:
         // the model lookup walks every provider regardless of state, so without this gate
@@ -1721,8 +1771,10 @@ class ChatService(
         } else {
             model.displayName
         }
-        val useExternalWebSearch = shouldUseExternalWebSearch(assistant, model)
+        val chatOnly = KeylessGateway.chatOnly(resolvedProvider, model)
+        val useExternalWebSearch = !chatOnly && shouldUseExternalWebSearch(assistant, model)
 
+        val generationStartedAt = SystemClock.elapsedRealtime()
         val generationResult = runCatching {
             // reset suggestions
             updateConversation(conversationId, initialConversation.copy(chatSuggestions = emptyList()))
@@ -1738,7 +1790,9 @@ class ChatService(
             // Deliberately once per conversation: Assistant.localTools defaults to time_info, so
             // nearly every assistant has something to advertise, and an unguarded warning would
             // fire on every single turn.
-            if (!model.abilities.contains(ModelAbility.TOOL)) {
+            // Chat-only is intentional for keyless models. The picker explains this choice;
+            // an assistant's default time_info isn't a failed MCP connection.
+            if (!chatOnly && !model.abilities.contains(ModelAbility.TOOL)) {
                 val advertisesTools = useExternalWebSearch ||
                     mcpManager.getAllAvailableTools().isNotEmpty() ||
                     assistant.localTools.isNotEmpty()
@@ -1756,7 +1810,7 @@ class ChatService(
             val conversation = getConversationFlow(conversationId).value
 
             try {
-                chatToolFactory.validateMcpServerNames()
+                if (!chatOnly) chatToolFactory.validateMcpServerNames()
             } catch (error: InvalidMcpServerNamesException) {
                 sessions[conversationId]?.messageQueue?.pause()
                 addError(
@@ -1913,12 +1967,19 @@ class ChatService(
                 inputTransformers = buildList {
                     addAll(inputTransformers)
                     add(templateTransformer)
-                    add(workspaceReminderTransformer)
+                    if (!chatOnly) add(workspaceReminderTransformer)
                     // 放在最后: 估算的是已注入模板 / workspace 引导之后的最终请求上下文
                     add(ContextBudgetReminderTransformer)
                 },
                 outputTransformers = outputTransformers,
                 tools = buildList {
+                    // Keep the normal approval/validation path for a previously requested tool
+                    // if the user switched models while it awaited approval.
+                    val hasResumableTool =
+                        messagesForGeneration.lastOrNull()?.getTools()?.any { it.canResumeExecution } == true
+                    if ((chatOnly || !useTools) && !hasResumableTool) {
+                        return@buildList
+                    }
                     // Synchronise the live dispatch profile before tool resolution so
                     // subagent_dispatch is registered when the profile != NEVER.
                     // generateText was the missing third call site (fast-path and
@@ -2011,13 +2072,16 @@ class ChatService(
                             return
                         }
                     }
-                    if (surfaceAssistant.toolSurfaceMode == ToolSurfaceMode.PROGRESSIVE_CATALOG) {
+                    val shouldCatalogMcp = surfaceAssistant.toolSurfaceMode == ToolSurfaceMode.PROGRESSIVE_CATALOG ||
+                        shouldAutoCatalogMcp(localToolCount = size, mcpToolCount = allMcpTools.size)
+                    if (shouldCatalogMcp) {
                         // T-03 / (1) - progressive tool exposure. MCP schemas are the expensive
                         // part of the surface (one entry per remote tool, all of them opaque to
                         // us), so in this mode they are replaced by a two-tool discovery pair.
-                        // Local/workspace/skill tools stay directly attached: they are the ones
-                        // the model needs on nearly every turn, and keeping them stable is also
-                        // what keeps the prompt prefix cacheable.
+                        // Switch automatically near the provider's 128-tool ceiling as well as
+                        // when the assistant explicitly opts in, so oversized MCP inventories
+                        // remain discoverable rather than producing a rejected request. Local,
+                        // workspace and skill tools remain directly attached where possible.
                         val mcpCatalog = ToolCatalog(
                             entries = allMcpTools.map { (serverId, serverName, tool) ->
                                 ToolCatalogEntry(
@@ -2151,6 +2215,9 @@ class ChatService(
         }
 
         val generationFailure = generationResult.exceptionOrNull()
+        if (generationFailure == null) {
+            modelRouter.recordSuccess(model.id, SystemClock.elapsedRealtime() - generationStartedAt)
+        }
         // Screen-automation experience memory: whatever the agent just did to an app is written
         // to that app's cold-memory playbook here, by the host — the model never has to remember
         // to do it. Best-effort and no-op unless cold memory is configured.
@@ -2171,10 +2238,9 @@ class ChatService(
             canRetryAfterContextLimit
         ) {
             // Some providers omit context_length metadata or reject requests because their
-            // system/tool schema overhead is larger than the local estimate. Force one
-            // compaction pass and retry the same user turn once before surfacing the provider
-            // error. The partial-output guard above prevents duplicating an already-streamed
-            // assistant response.
+            // system/tool schema overhead is larger than the local estimate. Force one compaction
+            // pass and retry the same user turn once before surfacing the provider error. The
+            // partial-output guard above prevents duplicating an already-streamed assistant response.
             val session = getOrCreateSession(conversationId)
             val forcedView = runCatching {
                 prepareMessagesForGeneration(
@@ -2185,6 +2251,7 @@ class ChatService(
                     processingStatus = session.processingStatus,
                     force = true,
                     compactEntireContext = true,
+                    allowWhenDisabled = false,
                 )
             }.onFailure {
                 Log.w(TAG, "Context-limit retry compaction failed", it)
@@ -2205,6 +2272,7 @@ class ChatService(
                     conversationId = conversationId,
                     messageRange = null,
                     allowContextRetry = false,
+                    useTools = useTools,
                 )
                 return
             }
@@ -2224,18 +2292,23 @@ class ChatService(
             generationFailure != null &&
             generationFailure !is CancellationException
         ) {
+            val cooldownMs = if (generationFailure.isRateLimitFailure()) {
+                ModelRouter.RATE_LIMIT_COOLDOWN_MS
+            } else {
+                ModelRouter.DEFAULT_COOLDOWN_MS
+            }
+            modelRouter.putCooldown(model.id, cooldownMs)
             val routeExclude = routeAttempts + model.id
             val routedModel = modelRouter.nextRouteCandidate(
-                favorites = settings.favoriteModels,
+                favorites = routedModelIds ?: settings.favoriteModels,
                 findModel = { id -> settings.findModelById(id) },
                 isUsable = { m ->
-                    m.id != DEFAULT_AUTO_MODEL_ID &&
+                    m.id != DEFAULT_AUTO_MODEL_ID && m.type == ModelType.CHAT &&
                         m.findProvider(settings.providers)?.enabled == true
                 },
                 exclude = routeExclude,
             )
             if (routedModel != null) {
-                modelRouter.putCooldown(model.id)
                 Log.i(
                     TAG,
                     "handleMessageComplete: routing from '${model.displayName}' to " +
@@ -2260,6 +2333,8 @@ class ChatService(
                     overrideModelId = routedModel.id,
                     routeAttempts = routeExclude,
                     continuationFromPartial = needsContinuation,
+                    routeModelIds = routedModelIds,
+                    useTools = useTools,
                 )
                 return
             }
@@ -2696,9 +2771,10 @@ class ChatService(
         processingStatus: MutableStateFlow<String?>,
         force: Boolean = false,
         compactEntireContext: Boolean = false,
+        allowWhenDisabled: Boolean = false,
     ): CompactedMessageView {
         var view = loadCompactedMessageView(conversation)
-        if (!settings.enableAutoCompaction) {
+        if (!settings.enableAutoCompaction && !allowWhenDisabled) {
             return if (view.compaction?.isAuto == true) {
                 ContextCompactionView.build(conversation, null)
             } else {

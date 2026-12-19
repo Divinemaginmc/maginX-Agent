@@ -7,19 +7,32 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Route } from "./+types/root";
 import { useSettingsSubscription } from "~/stores";
 import "./app.css";
+import "./maginx.css";
 import "./i18n";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./components/theme-provider";
+import { ActionDialogProvider } from "~/components/action-dialog";
 import { WebAuthGate } from "./components/web-auth-gate";
 
 const queryClient = new QueryClient();
 
 export const links: Route.LinksFunction = () => [
-  { rel: "icon", href: "/favicon.ico", type: "image/x-icon", sizes: "any" },
+  { rel: "icon", href: "/maginx.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/icon-192.png" },
+  { rel: "manifest", href: "/manifest.webmanifest" },
+  {
+    rel: "preload",
+    href: "/maginx-sans.woff2",
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous",
+  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -27,7 +40,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="application-name" content="maginx-Agent" />
+        <meta name="theme-color" content="#fcfdff" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+        />
         <Meta />
         <Links />
       </head>
@@ -42,11 +60,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 function AppContent() {
   useSettingsSubscription();
+  const { i18n } = useTranslation();
+  useEffect(() => {
+    document.documentElement.lang = i18n.language;
+  }, [i18n.language]);
   return (
-    <ThemeProvider defaultTheme="system">
-      <Outlet />
-      <WebAuthGate />
-      <Toaster position="top-center"/>
+    <ThemeProvider defaultTheme="light">
+      <ActionDialogProvider>
+        <Outlet />
+      </ActionDialogProvider>
+      {!__STANDALONE__ && <WebAuthGate />}
+      <Toaster position="top-center" />
     </ThemeProvider>
   );
 }
@@ -62,15 +86,7 @@ export default function App() {
 export function HydrateFallback() {
   return (
     <div className="flex items-center justify-center h-screen w-screen bg-background">
-      <div className="flex items-center gap-1.5">
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="h-2.5 w-2.5 rounded-full bg-primary animate-bounce"
-            style={{ animationDelay: `${i * 0.15}s` }}
-          />
-        ))}
-      </div>
+      <img className="animate-pulse" src="/maginx.svg" width="52" height="42" alt="maginx-Agent" />
     </div>
   );
 }

@@ -45,6 +45,23 @@ class ToolCatalogTest {
 
     private fun catalogOf(vararg names: String) = ToolCatalog(names.map { entry(it) })
 
+    @Test
+    fun `MCP tools switch to catalog before provider limit`() {
+        assertFalse(shouldAutoCatalogMcp(localToolCount = 10, mcpToolCount = 100))
+        assertTrue(shouldAutoCatalogMcp(localToolCount = 100, mcpToolCount = 17))
+        assertFalse(shouldAutoCatalogMcp(localToolCount = 200, mcpToolCount = 0))
+    }
+
+    @Test
+    fun `provider tool cap keeps order and never exceeds 128`() {
+        val tools = (0..140).map { fakeTool("tool_$it") }
+        val limited = limitProviderTools(tools)
+        assertEquals(PROVIDER_MAX_TOOL_COUNT, limited.size)
+        assertEquals("tool_0", limited.first().name)
+        assertEquals("tool_127", limited.last().name)
+        assertEquals(12, limitProviderTools(tools.take(12)).size)
+    }
+
     // ---------------------------------------------------------------- search
 
     @Test

@@ -47,7 +47,7 @@ object ShizukuStatusMapper {
             put(
                 "recovery",
                 "Install Shizuku from https://github.com/RikkaApps/Shizuku/releases/latest , start its service, then grant " +
-                    "RikkaHub permission from Settings -> Shizuku."
+                    "maginx-Agent permission from Settings -> Shizuku."
             )
         }
 
@@ -64,7 +64,7 @@ object ShizukuStatusMapper {
             put("error", "shizuku_permission_denied")
             put(
                 "recovery",
-                "Grant RikkaHub the Shizuku permission from Settings -> Shizuku, then retry."
+                "Grant maginx-Agent the Shizuku permission from Settings -> Shizuku, then retry."
             )
         }
     }

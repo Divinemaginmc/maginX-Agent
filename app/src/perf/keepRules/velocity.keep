@@ -1,0 +1,12 @@
+# Keep diagnostics at info and above. R8 may discard calls, not argument side effects.
+-assumenosideeffects class android.util.Log {
+    public static int v(java.lang.String, java.lang.String);
+    public static int v(java.lang.String, java.lang.String, java.lang.Throwable);
+    public static int d(java.lang.String, java.lang.String);
+    public static int d(java.lang.String, java.lang.String, java.lang.Throwable);
+}
+-keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
+-keep class * implements com.sun.jna.Library { *; }
+-keep class * extends com.sun.jna.Structure { *; }
+-keep class * implements com.sun.jna.Callback { *; }
+-keep class uniffi.** { *; }

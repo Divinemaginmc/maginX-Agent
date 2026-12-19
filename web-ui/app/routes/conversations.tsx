@@ -14,23 +14,20 @@ import {
   ConversationScrollButton,
 } from "~/components/extended/conversation";
 import { ChatInput } from "~/components/input/chat-input";
-import { ChatMessage } from "~/components/message/chat-message";
-import { Button } from "~/components/ui/button";
+import { ChatHeader } from "~/components/chat-header";
 import { Drawer, DrawerContent } from "~/components/ui/drawer";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { TypingIndicator } from "~/components/ui/typing-indicator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "~/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { toConversationSummaryUpdate, useConversationList } from "~/hooks/use-conversation-list";
 import { useCurrentAssistant } from "~/hooks/use-current-assistant";
 import { useFolders } from "~/hooks/use-folders";
-import { useCurrentModel } from "~/hooks/use-current-model";
-import { getAssistantDisplayName, getModelDisplayName } from "~/lib/display";
 import { convertConversationToMarkdown, downloadMarkdown } from "~/lib/export-markdown";
 import { cn } from "~/lib/utils";
 import api, { sse } from "~/services/api";
 import { useChatInputStore, useAppStore } from "~/stores";
-import { WorkbenchHost } from "~/components/workbench/workbench-host";
+import { Welcome } from "~/components/welcome";
 import {
   useWorkbench,
   useWorkbenchController,
@@ -48,12 +45,15 @@ import {
   type UIMessagePart,
 } from "~/types";
 import { MessageSquare } from "lucide-react";
-import Logo from "~/components/logo";
 import type { PanelImperativeHandle } from "react-resizable-panels";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { v4 as uuidv4 } from "uuid";
 import i18n from "~/i18n";
+
+// Markdown, KaTeX and syntax highlighting stay off the new-chat critical path.
+const ChatMessage = React.lazy(() => import("~/components/message/chat-message").then(m => ({ default: m.ChatMessage })));
+const WorkbenchHost = React.lazy(() => import("~/components/workbench/workbench-host").then(m => ({ default: m.WorkbenchHost })));
 
 type ConversationStreamEvent =
   | ConversationSnapshotEventDto
@@ -328,6 +328,7 @@ function useConversationDetail(activeId: string | null, updateSummary: Conversat
     }
 
     let mounted = true;
+    let receivedSnapshot = false;
     setDetailLoading(true);
     setDetailError(null);
 
@@ -336,12 +337,12 @@ function useConversationDetail(activeId: string | null, updateSummary: Conversat
     api
       .get<ConversationDto>(`conversations/${activeId}`)
       .then((data) => {
-        if (!mounted) return;
+        if (!mounted || receivedSnapshot) return;
         setDetail(data);
         updateSummary(toConversationSummaryUpdate(data));
       })
       .catch((err: Error) => {
-        if (!mounted) return;
+        if (!mounted || receivedSnapshot) return;
         setDetailError(err.message || t("conversations.errors.load_detail_failed"));
         setDetail(null);
       })
@@ -362,9 +363,12 @@ function useConversationDetail(activeId: string | null, updateSummary: Conversat
           }
 
           if (event === "snapshot" && data.type === "snapshot") {
-            useAppStore.getState().setClockOffset(data.serverTime);
+            if (!receivedSnapshot || !__STANDALONE__ || !data.conversation.isGenerating) {
+              updateSummary(toConversationSummaryUpdate(data.conversation));
+            }
+            receivedSnapshot = true;
+            if (!__STANDALONE__) useAppStore.getState().setClockOffset(data.serverTime);
             setDetail(data.conversation);
-            updateSummary(toConversationSummaryUpdate(data.conversation));
             setDetailError(null);
             setDetailLoading(false);
             return;
@@ -485,7 +489,6 @@ function useDraftInputController({
     }
 
     const conversationId = uuidv4();
-    setHomeDraftId(createHomeDraftId());
     const promptInjectionIds = getPromptInjectionIds(draftKey);
 
     await api.post<{ status: string }>(`conversations/${conversationId}/messages`, {
@@ -498,7 +501,7 @@ function useDraftInputController({
         : {}),
     });
     clearDraft(draftKey);
-
+    setHomeDraftId(createHomeDraftId());
     navigate(`/c/${conversationId}`);
     refreshList();
   }, [
@@ -587,8 +590,21 @@ const ConversationTimeline = React.memo(
     ) => Promise<void>;
   }) => {
     const { t } = useTranslation("page");
+    // Streaming replaces only the current message. Avoid rescanning Markdown
+    // from all previous turns on every update; discard previews on locale changes.
+    const previewFor = React.useMemo(() => {
+      const previews = new WeakMap<MessageDto, string>();
+      return (message: MessageDto) => {
+        let preview = previews.get(message);
+        if (preview === undefined) {
+          preview = getQuickJumpPreview(message, t);
+          previews.set(message, preview);
+        }
+        return preview;
+      };
+    }, [t]);
     const canQuickJump =
-      Boolean(activeId) && !detailLoading && !detailError && selectedNodeMessages.length > 1;
+      Boolean(activeId) && !detailLoading && !detailError && selectedNodeMessages.length > 4;
     const assistant = React.useMemo(() => {
       if (!settings || !conversationAssistantId) return null;
       return settings.assistants.find((item) => item.id === conversationAssistantId) ?? null;
@@ -658,17 +674,17 @@ const ConversationTimeline = React.memo(
                     isLastMessage={index === selectedNodeMessages.length - 1}
                     assistant={assistant}
                     model={model}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                    onFork={onFork}
-                    onRegenerate={onRegenerate}
-                    onSelectBranch={onSelectBranch}
+                    onEdit={isGenerating ? undefined : onEdit}
+                    onDelete={isGenerating ? undefined : onDelete}
+                    onFork={isGenerating ? undefined : onFork}
+                    onRegenerate={isGenerating ? undefined : onRegenerate}
+                    onSelectBranch={isGenerating ? undefined : onSelectBranch}
                     onToolApproval={onToolApproval}
                   />
                 </div>
               );
             })}
-          {!detailLoading && !detailError && activeId && isGenerating && (
+          {!detailLoading && !detailError && activeId && isGenerating && selectedNodeMessages.at(-1)?.message.role !== "ASSISTANT" && (
             <div className="flex items-start py-2">
               <TypingIndicator className="px-1 py-2" />
             </div>
@@ -680,7 +696,7 @@ const ConversationTimeline = React.memo(
             items={selectedNodeMessages.map(({ message }) => ({
               id: message.id,
               role: message.role,
-              preview: getQuickJumpPreview(message, t),
+              preview: previewFor(message),
             }))}
           />
         ) : null}
@@ -720,7 +736,6 @@ function ConversationsPageInner() {
   const { panel, closePanel } = useWorkbench();
 
   const { settings, assistants, currentAssistantId, currentAssistant } = useCurrentAssistant();
-  const { currentModel, currentProvider } = useCurrentModel();
   const {
     folders,
     selectedFolderId,
@@ -1030,6 +1045,8 @@ function ConversationsPageInner() {
 
     if (routeId) {
       navigate("/");
+    } else {
+      document.getElementById("maginx-input")?.focus();
     }
   }, [closePanel, navigate, resetDetail, routeId, setActiveId]);
 
@@ -1055,75 +1072,66 @@ function ConversationsPageInner() {
   }, [hasWorkbenchPanel, isMobile]);
 
   const chatContent = (
-    <div
-      className={cn("flex flex-1 flex-col min-h-0 overflow-hidden", isNewChat && "justify-center")}
-    >
+    <div className={cn("chat-stage", isNewChat ? "is-welcome" : "in-chat")}>
+      {isNewChat && <Welcome />}
       {!isNewChat && (
         <div className="relative flex min-h-0 flex-1">
-          <ConversationTimeline
-            activeId={activeId}
-            isHomeRoute={isHomeRoute}
-            detailLoading={detailLoading}
-            detailError={detailError}
-            selectedNodeMessages={selectedNodeMessages}
-            isGenerating={detail?.isGenerating ?? false}
-            settings={settings}
-            conversationAssistantId={detail?.assistantId ?? null}
-            onEdit={handleStartEdit}
-            onDelete={handleDeleteMessage}
-            onFork={handleForkMessage}
-            onRegenerate={handleRegenerate}
-            onSelectBranch={handleSelectBranch}
-            onToolApproval={handleToolApproval}
-          />
+          <React.Suspense fallback={<TypingIndicator className="m-auto" />}>
+            <ConversationTimeline
+              activeId={activeId}
+              isHomeRoute={isHomeRoute}
+              detailLoading={detailLoading}
+              detailError={detailError}
+              selectedNodeMessages={selectedNodeMessages}
+              isGenerating={detail?.isGenerating ?? false}
+              settings={settings}
+              conversationAssistantId={detail?.assistantId ?? null}
+              onEdit={handleStartEdit}
+              onDelete={handleDeleteMessage}
+              onFork={handleForkMessage}
+              onRegenerate={handleRegenerate}
+              onSelectBranch={handleSelectBranch}
+              onToolApproval={handleToolApproval}
+            />
+          </React.Suspense>
         </div>
       )}
 
-      <div>
-        {isNewChat && (
-          <div className="mb-4 text-center">
-            <div className="mb-3 flex justify-center">
-              <div className="[&>svg]:size-16">
-                <Logo className="size-16 text-primary" />
-              </div>
-            </div>
-            <p className="text-lg text-muted-foreground">{t("conversations.welcome_prompt")}</p>
-          </div>
-        )}
-        <ChatInput
-          value={inputText}
-          attachments={inputAttachments}
-          conversation={detail}
-          draftKey={draftKey}
-          ready={draftKey !== null}
-          isGenerating={detail?.isGenerating ?? false}
-          disabled={detailLoading || Boolean(detailError)}
-          onValueChange={handleInputTextChange}
-          onAddParts={handleAddInputParts}
-          suggestions={displaySuggestions}
-          onSuggestionClick={handleClickSuggestion}
-          isEditing={Boolean(editingSession)}
-          onCancelEdit={editingSession ? handleCancelEdit : undefined}
-          shouldDeleteFileOnRemove={shouldDeleteAttachmentFileOnRemove}
-          onRemovePart={handleRemoveInputPart}
-          onSend={handleSend}
-          onStop={activeId ? handleStop : undefined}
-          onExportConversation={
-            detail && detail.messages.length > 0
-              ? (includeReasoning: boolean) => {
-                  const content = convertConversationToMarkdown(detail, includeReasoning);
-                  const filename = `${detail.title || "conversation"}.md`;
-                  downloadMarkdown(content, filename);
-                }
-              : undefined
-          }
-        />
-      </div>
+      <ChatInput
+        isHome={isNewChat}
+        value={inputText}
+        attachments={inputAttachments}
+        conversation={detail}
+        draftKey={draftKey}
+        ready={draftKey !== null}
+        isGenerating={detail?.isGenerating ?? false}
+        disabled={detailLoading || Boolean(detailError)}
+        onValueChange={handleInputTextChange}
+        onAddParts={handleAddInputParts}
+        suggestions={displaySuggestions}
+        onSuggestionClick={handleClickSuggestion}
+        isEditing={Boolean(editingSession)}
+        onCancelEdit={editingSession ? handleCancelEdit : undefined}
+        shouldDeleteFileOnRemove={shouldDeleteAttachmentFileOnRemove}
+        onRemovePart={handleRemoveInputPart}
+        onSend={handleSend}
+        onStop={activeId ? handleStop : undefined}
+        onExportConversation={
+          detail && detail.messages.length > 0
+            ? (includeReasoning: boolean) => {
+                const content = convertConversationToMarkdown(detail, includeReasoning);
+                const filename = `${detail.title || "conversation"}.md`;
+                downloadMarkdown(content, filename);
+              }
+            : undefined
+        }
+      />
+      <p className="disclaimer">{t("common:maginx.disclaimer")}</p>
     </div>
   );
 
   return (
-    <SidebarProvider defaultOpen className="h-svh overflow-hidden">
+    <SidebarProvider defaultOpen={false} className="maginx-app">
       <ConversationSidebar
         conversations={conversations}
         activeId={activeId}
@@ -1131,18 +1139,14 @@ function ConversationsPageInner() {
         error={error}
         hasMore={hasMore}
         loadMore={loadMore}
-        userName={
-          settings?.displaySetting.userNickname?.trim() || t("conversations.user.default_name")
-        }
-        userAvatar={settings?.displaySetting.userAvatar}
         assistants={assistants}
         assistantTags={settings?.assistantTags ?? []}
         currentAssistantId={currentAssistantId}
         onSelect={handleSelect}
         onAssistantChange={handleAssistantChange}
         onPin={handleTogglePinConversation}
-        onRegenerateTitle={handleRegenerateConversationTitle}
-        onMoveToAssistant={handleMoveConversation}
+        onRegenerateTitle={__STANDALONE__ ? undefined : handleRegenerateConversationTitle}
+        onMoveToAssistant={assistants.length > 1 ? handleMoveConversation : undefined}
         onUpdateTitle={handleUpdateConversationTitle}
         onDelete={handleDeleteConversation}
         onCreateConversation={handleCreateConversation}
@@ -1155,24 +1159,9 @@ function ConversationsPageInner() {
         onDeleteFolder={handleDeleteFolder}
         onMoveToFolder={handleMoveConversationToFolder}
       />
-      <SidebarInset className="flex min-h-svh flex-col overflow-hidden">
-        <div className="flex items-center gap-2 border-b px-4 py-3">
-          <SidebarTrigger />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm text-muted-foreground">
-              {activeConversation
-                ? activeConversation.title
-                : t("conversations.header.select_conversation")}
-            </div>
-            {currentModel && currentProvider ? (
-              <div className="truncate text-xs text-muted-foreground/80">
-                {`${getAssistantDisplayName(currentAssistant?.name)} / ${getModelDisplayName(currentModel.displayName, currentModel.modelId)} (${currentProvider.name})`}
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {!isMobile ? (
+      <SidebarInset className="chat-shell">
+        <ChatHeader title={isNewChat ? undefined : detail?.title || activeConversation?.title || t("common:maginx.new_chat")} onNewChat={handleCreateConversation} />
+        {!isMobile && !isNewChat ? (
           <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
             <ResizablePanel
               defaultSize={hasWorkbenchPanel ? 64 : 100}
@@ -1194,7 +1183,7 @@ function ConversationsPageInner() {
               className="flex min-h-0 flex-col"
             >
               {panel ? (
-                <WorkbenchHost panel={panel} onClose={closePanel} className="border-l-0" />
+                <React.Suspense><WorkbenchHost panel={panel} onClose={closePanel} className="border-l-0" /></React.Suspense>
               ) : null}
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -1213,7 +1202,7 @@ function ConversationsPageInner() {
             direction="bottom"
           >
             <DrawerContent className="h-[85vh] max-h-[85vh]">
-              <WorkbenchHost panel={panel} onClose={closePanel} className="border-l-0" />
+              <React.Suspense><WorkbenchHost panel={panel} onClose={closePanel} className="border-l-0" /></React.Suspense>
             </DrawerContent>
           </Drawer>
         ) : null}

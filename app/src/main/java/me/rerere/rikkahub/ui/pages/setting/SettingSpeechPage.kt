@@ -703,6 +703,7 @@ private fun TTSProviderItem(
 
                     Text(
                         text = when (provider) {
+                            is TTSProviderSetting.MaginXVoice -> "Magin X Voice · keyless"
                             is TTSProviderSetting.OpenAI -> stringResource(R.string.setting_tts_page_provider_openai)
                             is TTSProviderSetting.Gemini -> stringResource(R.string.setting_tts_page_provider_gemini)
                             is TTSProviderSetting.MiniMax -> "MiniMax"

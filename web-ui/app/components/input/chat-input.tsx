@@ -1,14 +1,20 @@
+import { orb } from "~/brand";
+import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
+import { stopReading } from "../message/read-aloud";
 import * as React from "react";
 
-import { fileTypeFromBuffer } from "file-type";
+import { useDictation } from "~/hooks/use-dictation";
+import { PromptActions, PromptTools, ResponseMode } from "./prompt-actions";
 import {
   ArrowUp,
+  Clipboard,
   File,
   FileDown,
   Image,
   LoaderCircle,
   Mic,
   Plus,
+  SlidersHorizontal,
   Square,
   Video,
   X,
@@ -39,6 +45,7 @@ import type { ConversationDto, UIMessagePart, UploadFilesResponseDto } from "~/t
 
 export interface ChatInputProps {
   value: string;
+  isHome?: boolean;
   attachments: UIMessagePart[];
   suggestions?: string[];
   conversation?: ConversationDto | null;
@@ -64,6 +71,7 @@ const IMAGE_UPLOAD_ACCEPT = "image/*";
 async function detectUploadFile(
   file: globalThis.File,
 ): Promise<{ allowed: boolean; mimeType: string }> {
+  const { fileTypeFromBuffer } = await import("file-type");
   const buffer = await file.slice(0, 4100).arrayBuffer();
   const detected = await fileTypeFromBuffer(buffer);
 
@@ -176,6 +184,7 @@ function hasFilesInDataTransfer(dataTransfer: DataTransfer | null): boolean {
 
 function ChatInputInner({
   value,
+  isHome,
   attachments,
   suggestions = [],
   conversation = null,
@@ -207,6 +216,16 @@ function ChatInputInner({
   );
   const { currentAssistant, settings } = useCurrentAssistant();
 
+  const modelHint = React.useMemo(() => {
+    if (__STANDALONE__ || !settings) return null;
+    const available = settings.providers.filter(provider => provider.enabled)
+      .flatMap(provider => provider.models.filter(model => model.type === "CHAT"));
+    if (!available.length) return t("model_list.setup");
+    // An existing chat can override the assistant's model on the phone.
+    const id = currentAssistant?.chatModelId ?? settings.chatModelId;
+    return isHome && !available.some(model => model.id === id) ? t("model_list.choose") : null;
+  }, [currentAssistant?.chatModelId, isHome, settings, t]);
+
   const quickMessages = React.useMemo(() => {
     const ids = currentAssistant?.quickMessageIds;
     const allQuickMessages = settings?.quickMessages ?? [];
@@ -226,8 +245,10 @@ function ChatInputInner({
   const imageInputRef = React.useRef<HTMLInputElement | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const dictation = useDictation(draftKey);
   const [submitting, setSubmitting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
+  const [toolsOpen, setToolsOpen] = React.useState(false);
   const [uploadMenuOpen, setUploadMenuOpen] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [dragActive, setDragActive] = React.useState(false);
@@ -245,6 +266,39 @@ function ChatInputInner({
   const actionDisabled = submitting || uploading || (!canStop && !canSend);
 
   React.useEffect(() => {
+    setToolsOpen(false);
+  }, [draftKey]);
+
+  React.useEffect(() => {
+    if (isEditing) textareaRef.current?.focus();
+  }, [isEditing]);
+
+  function insertPrompt(prompt: string) {
+    dictation.cancel();
+    const separator = value && !/\s$/.test(prompt) ? "\n" : "";
+    onValueChange(prompt + separator + value);
+    setError(null);
+    textareaRef.current?.focus();
+    requestAnimationFrame(() => {
+      const input = textareaRef.current;
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    });
+  }
+
+  async function pasteText() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text) throw new Error();
+      handleQuickMessageSelect(text);
+    } catch {
+      toast.info(t("chat.clipboard_failed"));
+    }
+  }
+
+  React.useEffect(() => {
     if (!canUpload) {
       setUploadMenuOpen(false);
       setDragActive(false);
@@ -258,36 +312,36 @@ function ChatInputInner({
         return;
       }
 
-      const allFiles = Array.from(fileList);
-      const results = await Promise.all(
-        allFiles.map(async (f) => ({ file: f, ...(await detectUploadFile(f)) })),
-      );
-      const uploadableFiles = results.filter((r) => r.allowed);
-      const skippedFiles = results.filter((r) => !r.allowed);
-
-      if (skippedFiles.length > 0) {
-        toast.warning(
-          t("chat.unsupported_file_skipped", { count: skippedFiles.length }),
-        );
-      }
-
-      if (uploadableFiles.length === 0) {
-        return;
-      }
-
-      const formData = new FormData();
-      uploadableFiles.forEach(({ file, mimeType }) => {
-        // 用 magic bytes 检测结果覆盖浏览器的 file.type，修正跨平台 MIME 歧义
-        const safeFile =
-          file.type !== mimeType
-            ? new globalThis.File([file], file.name, { type: mimeType })
-            : file;
-        formData.append("files", safeFile, safeFile.name);
-      });
-
       setUploading(true);
       setError(null);
       try {
+        const allFiles = Array.from(fileList);
+        const results = await Promise.all(
+          allFiles.map(async (f) => ({ file: f, ...(await detectUploadFile(f)) })),
+        );
+        const uploadableFiles = results.filter((r) => r.allowed);
+        const skippedFiles = results.filter((r) => !r.allowed);
+
+        if (skippedFiles.length > 0) {
+          toast.warning(
+            t("chat.unsupported_file_skipped", { count: skippedFiles.length }),
+          );
+        }
+
+        if (uploadableFiles.length === 0) {
+          return;
+        }
+
+        const formData = new FormData();
+        uploadableFiles.forEach(({ file, mimeType }) => {
+          // 用 magic bytes 检测结果覆盖浏览器的 file.type，修正跨平台 MIME 歧义
+          const safeFile =
+            file.type !== mimeType
+              ? new globalThis.File([file], file.name, { type: mimeType })
+              : file;
+          formData.append("files", safeFile, safeFile.name);
+        });
+
         const response = await api.postMultipart<UploadFilesResponseDto>(
           "files/upload",
           formData,
@@ -312,6 +366,11 @@ function ChatInputInner({
       return;
     }
 
+    if (canSend && modelHint) {
+      toast.info(modelHint);
+      return;
+    }
+    dictation.cancel();
     setSubmitting(true);
     setError(null);
 
@@ -322,6 +381,7 @@ function ChatInputInner({
       }
 
       if (canSend) {
+        setToolsOpen(false);
         await onSend();
       }
     } catch (submitError) {
@@ -333,7 +393,7 @@ function ChatInputInner({
     } finally {
       setSubmitting(false);
     }
-  }, [actionDisabled, canSend, canStop, onSend, onStop, t]);
+  }, [actionDisabled, canSend, canStop, modelHint, onSend, onStop, t]);
 
   const handleTextChange = React.useCallback(
     (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -396,8 +456,9 @@ function ChatInputInner({
 
   const handleUploadInputChange = React.useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
-      await uploadFiles(event.target.files);
-      event.currentTarget.value = "";
+      const files = Array.from(event.target.files ?? []);
+      event.target.value = "";
+      await uploadFiles(files);
     },
     [uploadFiles],
   );
@@ -492,19 +553,10 @@ function ChatInputInner({
     : t("chat.placeholder_not_ready");
 
   return (
-    <div
-      className={cn(
-        "bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60",
-        className,
-      )}
-    >
-      <div className="mx-auto w-full max-w-3xl px-4 py-4">
+    <>
+      <div className={cn("composer-area", className)}>
         <div
-          className={cn(
-            "relative flex flex-col gap-2 rounded-3xl border border-border/60 bg-muted/50 p-2.5 transition-colors focus-within:border-border",
-            dragActive &&
-              "border-primary/40 bg-primary/5 ring-2 ring-primary/30",
-          )}
+          className={cn("composer", dragActive && "dragging")}
           onDragEnter={handleDragEnter}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -554,13 +606,13 @@ function ChatInputInner({
           ) : null}
 
           {attachments.length > 0 ? (
-            <div className="flex flex-wrap gap-2 px-2 pt-1">
+            <div className="flex max-h-[15dvh] flex-wrap gap-2 overflow-y-auto px-2 pt-1">
               {attachments.map((part, index) => {
                 const key = `${part.type}-${index}`;
                 return (
                   <div
                     key={key}
-                    className="group inline-flex max-w-[220px] items-center gap-1 rounded-full border bg-background/80 px-2 py-1 text-xs"
+                    className="group inline-flex max-w-[min(100%,220px)] items-center gap-1 rounded-full border bg-background/80 px-2 py-1 text-xs"
                   >
                     {part.type === "image" ? (
                       <img
@@ -573,6 +625,7 @@ function ChatInputInner({
                     )}
                     <span className="truncate">{partLabel(part, t)}</span>
                     <button
+                      aria-label={t("chat.remove")}
                       className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={async () => {
                         if (!ready || disabled || isGenerating || submitting)
@@ -609,148 +662,116 @@ function ChatInputInner({
             </div>
           ) : null}
 
+          {!__STANDALONE__ && (
+            <div id="device-tools" className="device-tools" hidden={!toolsOpen}>
+              <SearchPickerButton disabled={!canSwitchModel} />
+              <McpPickerButton disabled={!canSwitchModel} />
+              <ExtensionPickerButton conversation={conversation} draftKey={draftKey} disabled={!canSwitchModel} />
+              <ReasoningPickerButton disabled={!canSwitchModel} />
+              <QuickMessageButton quickMessages={quickMessages} disabled={!canUseQuickMessage} onSelect={content => {
+                handleQuickMessageSelect(content);
+                setToolsOpen(false);
+              }} />
+            </div>
+          )}
           <Textarea
             ref={textareaRef}
+            id="maginx-input"
+            dir="auto"
             value={value}
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
-            onPaste={(event) => {
-                void handlePaste(event);
-              }}
-            placeholder={placeholder}
+            onPaste={event => void handlePaste(event)}
+            placeholder={dictation.listening ? t("voice.listening") : placeholder}
+            aria-label={placeholder}
             disabled={!ready || disabled}
-            className="min-h-[64px] max-h-[200px] resize-none border-0 bg-transparent dark:bg-transparent p-2 text-sm shadow-none focus-visible:ring-0"
+            readOnly={dictation.listening}
             rows={2}
           />
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-0.5">
-              <DropdownMenu
-                open={uploadMenuOpen}
-                onOpenChange={setUploadMenuOpen}
-              >
-                <input
-                  ref={fileInputRef}
-                  className="hidden"
-                  multiple
-                  onChange={handleUploadInputChange}
-                  type="file"
-                />
-                <input
-                  ref={imageInputRef}
-                  accept={IMAGE_UPLOAD_ACCEPT}
-                  className="hidden"
-                  multiple
-                  onChange={handleUploadInputChange}
-                  type="file"
-                />
+          <div className="composer-toolbar">
+            <div className="composer-tools">
+              <input
+                ref={fileInputRef} className="hidden" multiple type="file"
+                accept={__STANDALONE__ ? "text/*,.md,.txt,.csv,.json,.ts,.js,.py" : undefined}
+                onChange={handleUploadInputChange}
+              />
+              <input ref={imageInputRef} accept={IMAGE_UPLOAD_ACCEPT} className="hidden" multiple type="file" onChange={handleUploadInputChange} />
+              <DropdownMenu open={uploadMenuOpen} onOpenChange={setUploadMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    disabled={!canUpload}
-                    className="size-8 rounded-full text-muted-foreground hover:text-foreground"
-                  >
-                    <Plus
-                      className={cn(
-                        "size-4 transition-transform",
-                        uploadMenuOpen && "rotate-45",
-                      )}
-                    />
-                  </Button>
+                  <button type="button" className="add-file" disabled={!canUpload} aria-label={t("chat.attach")} title={t("chat.attach")}>
+                    <Plus size={22} className={cn("transition-transform", uploadMenuOpen && "rotate-45")} />
+                  </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  className="min-w-36"
-                  side="top"
-                  align="start"
-                >
-                  <DropdownMenuItem
-                    onClick={() => {
-                      imageInputRef.current?.click();
-                    }}
-                  >
-                    <Image className="size-4" />
-                    {t("chat.upload_image")}
+                <DropdownMenuContent side="top" align="start" sideOffset={10} collisionPadding={12}>
+                  {!__STANDALONE__ && <DropdownMenuItem onSelect={() => imageInputRef.current?.click()}>
+                    <Image />{t("chat.upload_image")}
+                  </DropdownMenuItem>}
+                  <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
+                    <File />{t(__STANDALONE__ ? "chat.text_file" : "chat.upload_document")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      fileInputRef.current?.click();
-                    }}
-                  >
-                    <File className="size-4" />
-                    {t("chat.upload_document")}
+                  <DropdownMenuItem onSelect={() => void pasteText()}>
+                    <Clipboard />{t("chat.clipboard")}
                   </DropdownMenuItem>
-                  {onExportConversation && (
-                    <DropdownMenuItem
-                      onClick={() => {
-                        onExportConversation(false);
-                      }}
-                    >
-                      <FileDown className="size-4" />
-                      {t("chat.export_conversation")}
-                    </DropdownMenuItem>
-                  )}
-                  {onExportConversation && (
-                    <DropdownMenuItem
-                      onClick={() => {
-                        onExportConversation(true);
-                      }}
-                    >
-                      <FileDown className="size-4" />
-                      {t("chat.export_conversation_with_reasoning")}
-                    </DropdownMenuItem>
-                  )}
+                  {onExportConversation && <DropdownMenuItem onSelect={() => onExportConversation(false)}>
+                    <FileDown />{t("chat.export_conversation")}
+                  </DropdownMenuItem>}
+                  {onExportConversation && !__STANDALONE__ && <DropdownMenuItem onSelect={() => onExportConversation(true)}>
+                    <FileDown />{t("chat.export_conversation_with_reasoning")}
+                  </DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <SearchPickerButton disabled={!canSwitchModel} />
-              <McpPickerButton disabled={!canSwitchModel} />
-              <ExtensionPickerButton
-                conversation={conversation}
-                draftKey={draftKey}
-                disabled={!canSwitchModel}
-              />
-              <QuickMessageButton
-                quickMessages={quickMessages}
-                disabled={!canUseQuickMessage}
-                onSelect={handleQuickMessageSelect}
-              />
+              {__STANDALONE__ ? <PromptTools disabled={!canUseQuickMessage} onPick={insertPrompt} /> : (
+                <button
+                  type="button" className="tool-picker" aria-label={t("prompts.tools")}
+                  aria-expanded={toolsOpen} aria-controls="device-tools" disabled={!canSwitchModel}
+                  onClick={() => setToolsOpen(open => !open)}
+                >
+                  <SlidersHorizontal size={18} /><span>{t("prompts.tools")}</span>
+                </button>
+              )}
             </div>
-            <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1">
-              <ModelList disabled={!canSwitchModel} className="max-w-[120px] sm:max-w-56" />
-              <ReasoningPickerButton disabled={!canSwitchModel} />
-              <Button
-                aria-label={canStop ? "停止生成" : "发送消息"}
-                title={sendHint}
-                onClick={() => {
-                  void handlePrimaryAction();
-                }}
-                disabled={actionDisabled}
-                size="icon"
-                className={cn(
-                  "size-9 shrink-0 rounded-full",
-                  isGenerating && !submitting
-                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    : "bg-primary text-primary-foreground hover:bg-primary/90",
-                )}
+            <div className="composer-controls">
+              {__STANDALONE__ ? <ResponseMode disabled={!canSwitchModel} /> :
+                <ModelList disabled={!canSwitchModel} className="model-picker" />}
+              <button
+                aria-label={t(dictation.listening ? "voice.stop" : "voice.start")}
+                aria-pressed={dictation.listening}
+                title={t(dictation.listening ? "voice.stop" : "voice.start")}
+                type="button" className="dictate" disabled={!canUseQuickMessage}
+                onClick={() => { stopReading(); dictation.toggle(value, onValueChange); }}
               >
-                {submitting || uploading ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : isGenerating ? (
-                  <Square className="size-4" />
-                ) : (
-                  <ArrowUp className="size-4" />
-                )}
-              </Button>
+                {dictation.listening ? <Square fill="currentColor" size={16} /> : <Mic size={21} />}
+              </button>
+              {dictation.listening && (
+                <Dialog open onOpenChange={(open) => { if (!open) dictation.discard(onValueChange); }}>
+                  <DialogContent className="voice-session" aria-describedby={undefined} showCloseButton={false}>
+                    <img src={orb} alt="" />
+                    <DialogTitle>{t("voice.listening")}</DialogTitle>
+                    <p ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }}>{value}</p>
+                    <div className="flex gap-3">
+                      <button type="button" onClick={() => dictation.discard(onValueChange)}>{t("voice.discard")}</button>
+                      <button type="button" onClick={() => dictation.toggle(value, onValueChange)}>{t("voice.stop")}</button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              )}
+              <button
+                aria-label={t(canStop ? "chat.stop" : "chat.send")}
+                title={canStop ? t("chat.stop") : sendHint}
+                type="button" className="send-message"
+                disabled={actionDisabled}
+                onClick={() => void handlePrimaryAction()}
+              >
+                {submitting || uploading ? <LoaderCircle size={19} className="animate-spin" /> :
+                  isGenerating ? <Square size={16} fill="currentColor" /> : <ArrowUp size={24} strokeWidth={2.3} />}
+              </button>
             </div>
           </div>
         </div>
-        <p className="sr-only">
-          {sendHint}
-        </p>
-        {error ? (
-          <p className="mt-1 text-center text-xs text-destructive">{error}</p>
-        ) : null}
+        {error && <p className="composer-error" role="alert">{error}</p>}
       </div>
-    </div>
+      {isHome && <PromptActions disabled={!canUseQuickMessage} onPick={insertPrompt} />}
+    </>
   );
 }
 
@@ -773,24 +794,27 @@ function QuickMessageButton({
   disabled = false,
   onSelect,
 }: QuickMessageButtonProps) {
+  const { t } = useTranslation("input");
   if (quickMessages.length === 0) {
     return null;
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="sm"
           disabled={disabled}
-          className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+          aria-label={t("injection.tab_quickmessages")}
+          className="rounded-full text-muted-foreground hover:text-foreground"
         >
           <Zap className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-[min(92vw,20rem)] max-h-64 overflow-y-auto" side="top" align="start">
+      <DropdownMenuContent className="w-[min(92vw,20rem)] max-h-64 overflow-y-auto" side="top" align="start"
+        onCloseAutoFocus={event => event.preventDefault()}>
         {quickMessages.map((quickMessage, index) => {
           const key = `${quickMessage.title}-${index}`;
           return (

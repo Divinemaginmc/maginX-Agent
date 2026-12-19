@@ -220,7 +220,6 @@ private fun ChatListNormal(
 ) {
     val scope = rememberCoroutineScope()
     val loadingState by rememberUpdatedState(loading)
-    var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
     val density = LocalDensity.current
     val activity = LocalContext.current as? me.rerere.rikkahub.RouteActivity
@@ -269,9 +268,7 @@ private fun ChatListNormal(
             .flatMap { it.models }
             .associateBy { it.id }
     }
-    val displayGroups = remember(conversation.messageNodes) {
-        conversation.messageNodes.groupAutomaticCompactionMessages()
-    }
+    val displayGroups = remember(conversation.id) { ChatGroupCache() }.resolve(conversation.messageNodes)
     val lastMessageNodeId = conversation.messageNodes.lastOrNull()?.id
 
     Box(
@@ -308,18 +305,6 @@ private fun ChatListNormal(
             }
         }
 
-        // 判断最近是否滚动
-        LaunchedEffect(state.isScrollInProgress) {
-            if (state.isScrollInProgress) {
-                isRecentScroll = true
-                delay(1500)
-                isRecentScroll = false
-            } else {
-                delay(1500)
-                isRecentScroll = false
-            }
-        }
-
         ChatFontProvider(displaySetting = settings.displaySetting) {
             val bounceEnabled = settings.displaySetting.enableBounceOverscroll
             val defaultOverscrollFactory = LocalOverscrollFactory.current
@@ -346,7 +331,11 @@ private fun ChatListNormal(
                 key = { it.id },
             ) { group ->
                 val node = group.terminalNode
-                Column {
+                Column(Modifier.animateItem(
+                    fadeInSpec = androidx.compose.animation.core.tween(200),
+                    placementSpec = null,
+                    fadeOutSpec = null,
+                )) {
                     ListSelectableItem(
                         key = group.id,
                         onSelectChange = {
@@ -387,8 +376,8 @@ private fun ChatListNormal(
                             onShare = {
                                 selecting = true  // 使用 CoroutineScope 延迟状态更新
                                 selectedItems.clear()
-                                selectedItems.addAll(conversation.messageNodes.map { it.id }
-                                    .subList(0, conversation.messageNodes.indexOf(node) + 1))
+                                selectedItems.addAll(conversationUpdated.messageNodes.map { it.id }
+                                    .subList(0, conversationUpdated.messageNodes.indexOf(node) + 1))
                             },
                             onUpdate = {
                                 onUpdateMessage(it)
@@ -417,7 +406,11 @@ private fun ChatListNormal(
                 }
             }
 
-            if (loading) {
+            // Once text is streaming, the response itself is the progress indicator.
+            val lastPart = displayGroups.lastOrNull()?.displayMessage?.parts?.lastOrNull()
+            val streamingText = displayGroups.lastOrNull()?.displayMessage?.role == me.rerere.ai.core.MessageRole.ASSISTANT &&
+                lastPart is me.rerere.ai.ui.UIMessagePart.Text && lastPart.text.isNotEmpty()
+            if (loading && (!streamingText || !processingStatus.isNullOrBlank())) {
                 item(LoadingIndicatorKey) {
                     // Same wallpaper test as the message's usage line: plate only over a photo.
                     val photoShown = chatPhotoShown(
@@ -547,12 +540,23 @@ private fun ChatListNormal(
             val captureProgress = LocalScrollCaptureInProgress.current
 
             // 消息快速跳转
-            MessageJumper(
-                show = isRecentScroll && !state.isScrollInProgress && settings.displaySetting.showMessageJumper && !captureProgress,
-                onLeft = settings.displaySetting.messageJumperOnLeft,
-                scope = scope,
-                state = state
-            )
+            if (settings.displaySetting.showMessageJumper && !captureProgress) {
+                var recentlyScrolled by remember(state) { mutableStateOf(false) }
+                val scrolling = state.isScrollInProgress
+                LaunchedEffect(scrolling) {
+                    if (scrolling) recentlyScrolled = true
+                    else if (recentlyScrolled) {
+                        delay(1500)
+                        recentlyScrolled = false
+                    }
+                }
+                MessageJumper(
+                    show = recentlyScrolled && !scrolling,
+                    onLeft = settings.displaySetting.messageJumperOnLeft,
+                    scope = scope,
+                    state = state,
+                )
+            }
 
             // Suggestion
             if (conversation.chatSuggestions.isNotEmpty() && !captureProgress) {
@@ -642,16 +646,13 @@ private fun ChatListPreview(
 ) {
     var searchQuery by remember { mutableStateOf("") }
 
-    // 过滤消息，同时保留原始 index 避免后续 O(n) indexOf 查找
-    // Key by node-count + last-node id to avoid list-reference comparison on every recomp.
-    val nodesKey = conversation.messageNodes.size.toString() +
-        (conversation.messageNodes.lastOrNull()?.id?.toString() ?: "")
-    val filteredMessages = remember(nodesKey, searchQuery) {
-        if (searchQuery.isBlank()) {
-            conversation.messageNodes.mapIndexed { index, node -> index to node }
-        } else {
-            conversation.messageNodes.mapIndexed { index, node -> index to node }
-                .filter { (_, node) -> node.currentMessage.toText().contains(searchQuery, ignoreCase = true) }
+    // Keep indices, not stale node copies: edits and branch changes can reuse IDs.
+    val nodes = conversation.messageNodes
+    val filteredIndices = if (searchQuery.isBlank()) {
+        remember(nodes.size) { nodes.indices.toList() }
+    } else {
+        remember(nodes, searchQuery) {
+            nodes.indices.filter { nodes[it].currentMessage.toText().contains(searchQuery, ignoreCase = true) }
         }
     }
 
@@ -701,10 +702,10 @@ private fun ChatListPreview(
                 .weight(1f),
         ) {
             itemsIndexed(
-                items = filteredMessages,
-                key = { index, item -> item.second.id },
-            ) { _, (originalIndex, node) ->
-                val message = node.currentMessage
+                items = filteredIndices,
+                key = { _, index -> nodes[index].id },
+            ) { _, originalIndex ->
+                val message = nodes[originalIndex].currentMessage
                 val isUser = message.role == me.rerere.ai.core.MessageRole.USER
                 Column(
                     modifier = Modifier
@@ -728,7 +729,7 @@ private fun ChatListPreview(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val highlightColor = MaterialTheme.colorScheme.tertiaryContainer
-                            val highlightedText = remember(searchQuery, message) {
+                            val highlightedText = remember(searchQuery, message, highlightColor) {
                                 val fullText = message.toText().trim().ifBlank { "[...]" }
                                 val messageText = extractMatchingSnippet(
                                     text = fullText,

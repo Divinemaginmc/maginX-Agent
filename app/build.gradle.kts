@@ -29,10 +29,17 @@ android {
         applicationId = "excp.rikkahub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 214
-        versionName = "2.5.5-pure.3"
+        versionCode = 220
+        versionName = "2.5.5-pure.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Public Web OAuth client ID accepted by maginx-auth. Never use a client secret.
+        val maginWebId = project.providers.gradleProperty("MAGIN_GOOGLE_WEB_CLIENT_ID")
+            .orElse(project.providers.environmentVariable("MAGIN_GOOGLE_WEB_CLIENT_ID"))
+            .orNull.orEmpty().trim()
+        require(maginWebId.isBlank() || Regex("[a-zA-Z0-9_-]+[.]apps[.]googleusercontent[.]com").matches(maginWebId))
+        buildConfigField("String", "MAGIN_GOOGLE_WEB_CLIENT_ID", "\"$maginWebId\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -101,6 +108,20 @@ android {
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
             buildConfigField("String", "UPDATE_API_URL", "\"\"")
+        }
+        // Separate sandbox and signer: never inherit the production key, or overwrite
+        // the temporary-key debug install. The CI signing step runs after Gradle.
+        create("perf") {
+            initWith(getByName("release"))
+            signingConfig = null
+            applicationIdSuffix = ".perf"
+            versionNameSuffix = "-perf"
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isJniDebuggable = false
+            // AGP 9.3 unified optimization: R8, optimized resource shrinking,
+            // proguard-android-optimize.txt and src/{main,perf}/keepRules.
+            optimization { enable = true }
         }
         // Shipping variant for RikkaHub Agent · Pure. Turns on the same
         // release-grade R8 + (AGP 9) optimized resource shrinking as `release`
@@ -184,7 +205,15 @@ android {
 // the unit tests against that same variant — which also means the debug variant
 // (and its own copy of the llama.cpp native libs) is never built in CI.
 androidComponents {
-    beforeVariants(selector().withBuildType("pure")) { variantBuilder ->
+    onVariants(selector().withBuildType("perf")) { variant ->
+        // No producer plugin: wire our seed directory explicitly. Without this,
+        // dependency profiles alone can still produce a valid-looking binary.
+        checkNotNull(variant.sources.baselineProfiles).addStaticSourceDirectory(
+            file("src/perf/generated/baselineProfiles").absolutePath
+        )
+    }
+    beforeVariants { variantBuilder ->
+        if (variantBuilder.buildType !in setOf("pure", "perf")) return@beforeVariants
         (variantBuilder as? HasHostTestsBuilder)
             ?.hostTests
             ?.get(HostTestBuilder.UNIT_TEST_TYPE)
@@ -214,11 +243,15 @@ kotlin {
 }
 
 dependencies {
+    add("perfImplementation", "androidx.profileinstaller:profileinstaller:${libs.versions.profileinstaller.get()}")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.browser)
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation(libs.androidx.webkit)
     implementation(libs.termux.terminal.view)
     implementation(libs.guava.listenablefuture)
@@ -398,6 +431,7 @@ dependencies {
 
     // tests
     testImplementation(libs.junit)
+    testImplementation(libs.json)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

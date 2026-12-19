@@ -1,0 +1,15 @@
+<resources>
+    <string name="maginx_local">裝置端 AI</string>
+    <string name="maginx_local_detail">在本機私密執行支援的模型。選擇引擎以管理下載。</string>
+    <string name="maginx_cloud">連線 AI</string>
+    <string name="maginx_cloud_detail">使用線上供應商。訊息將傳送到所選服務。</string>
+    <string name="maginx_providers">選擇供應商</string>
+    <string name="maginx_minimize">最小化</string>
+    <string name="maginx_expand">展開語音模式</string>
+    <string name="maginx_models">模型</string>
+    <string name="maginx_voice">語音</string>
+    <string name="maginx_appearance">外觀</string>
+    <string name="maginx_memory">記憶</string>
+    <string name="maginx_workspaces">工作區</string>
+    <string name="maginx_history_error">無法載入對話</string>
+</resources>

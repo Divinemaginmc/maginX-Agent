@@ -1,5 +1,15 @@
 package me.rerere.rikkahub
 
+import coil3.ImageLoader
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import coil3.network.cachecontrol.CacheControlCacheStrategy
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import coil3.svg.SvgDecoder
+import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
+import okhttp3.OkHttpClient
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -59,7 +69,29 @@ const val CHAT_LIVE_UPDATE_NOTIFICATION_CHANNEL_ID = "chat_live_update"
 const val WEB_SERVER_NOTIFICATION_CHANNEL_ID = "web_server"
 const val FLOATING_BALL_NOTIFICATION_CHANNEL_ID = "floating_ball"
 
-class RikkaHubApp : Application() {
+class RikkaHubApp : Application(), SingletonImageLoader.Factory {
+    // One lazy loader, even when Quick Chat is the first entry point. Never retain an
+    // Activity in the process-wide OkHttp factory. Leave headroom for local inference.
+    @OptIn(coil3.annotation.ExperimentalCoilApi::class)
+    override fun newImageLoader(context: android.content.Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizeBytes(imageCacheBudget(Runtime.getRuntime().maxMemory()))
+                    .build()
+            }
+            .crossfade(180)
+            .components {
+                add(OkHttpNetworkFetcherFactory(
+                    callFactory = { this@RikkaHubApp.get<OkHttpClient>() },
+                    cacheStrategy = { CacheControlCacheStrategy() },
+                ))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) add(AnimatedImageDecoder.Factory())
+                else add(GifDecoder.Factory())
+                add(SvgDecoder.Factory(scaleToDensity = true))
+            }
+            .build()
+
     override fun onCreate() {
         super.onCreate()
         // Give the accessibility tool bridge an application context so its "service not active"
@@ -68,6 +100,9 @@ class RikkaHubApp : Application() {
         // Restore files and settings before eager Koin singletons or workers can access them.
         try {
             val restored = runBlocking(Dispatchers.IO) {
+                if (java.io.File(noBackupFilesDir, "backup-restore/pending").isDirectory) {
+                    me.rerere.rikkahub.maginid.LocalBackup.pause(this@RikkaHubApp)
+                }
                 BackupManager.applyPendingRestore(this@RikkaHubApp, JsonInstant)
             }
             if (restored) {
@@ -90,12 +125,15 @@ class RikkaHubApp : Application() {
             minLevel = if (BuildConfig.DEBUG) LogLevel.DEBUG else LogLevel.INFO,
         )
         startKoin {
-            androidLogger()
+            if (BuildConfig.DEBUG) androidLogger()
             androidContext(this@RikkaHubApp)
             workManagerFactory()
             modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
         }
         this.createNotificationChannel()
+        get<AppScope>().launch(Dispatchers.IO) {
+            me.rerere.rikkahub.maginid.LocalBackup.observe(this@RikkaHubApp)
+        }
 
         // Restore any headless conversation IDs that survived a process kill; must run
         // before any cron worker fires so mark/unmark are consistent.

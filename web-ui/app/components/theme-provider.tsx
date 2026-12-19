@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type Theme = ThemeMode;
@@ -32,6 +32,7 @@ export type CustomThemeCss = {
 
 type ThemeProviderState = {
   theme: ThemeMode;
+  dark: boolean;
   setTheme: (theme: ThemeMode) => void;
   colorTheme: ColorTheme;
   setColorTheme: (theme: ColorTheme) => void;
@@ -41,6 +42,7 @@ type ThemeProviderState = {
 
 const initialState: ThemeProviderState = {
   theme: "system",
+  dark: false,
   colorTheme: "default",
   customThemeCss: {
     light: "",
@@ -134,42 +136,24 @@ export function ThemeProvider({
     dark: localStorage.getItem(customThemeDarkStorageKey) ?? "",
   }));
 
-  useEffect(() => {
-    const root = window.document.documentElement;
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-    const applyMode = (mode: ThemeMode) => {
-      root.classList.remove("light", "dark");
-
-      if (mode === "system") {
-        root.classList.add(mediaQuery.matches ? "dark" : "light");
-        return;
-      }
-
-      root.classList.add(mode);
-    };
-
-    applyMode(theme);
-
-    if (theme !== "system") {
-      return;
-    }
-
-    const onSystemThemeChange = () => {
-      applyMode("system");
-    };
-
-    mediaQuery.addEventListener("change", onSystemThemeChange);
-
-    return () => {
-      mediaQuery.removeEventListener("change", onSystemThemeChange);
-    };
-  }, [theme]);
+  const [media] = useState(() => window.matchMedia("(prefers-color-scheme: dark)"));
+  const [systemDark, setSystemDark] = useState(media.matches);
+  const dark = theme === "system" ? systemDark : theme === "dark";
 
   useEffect(() => {
-    const root = window.document.documentElement;
+    const sync = () => setSystemDark(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [media]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("light", !dark);
+    root.classList.toggle("dark", dark);
     root.dataset.theme = colorTheme;
-  }, [colorTheme]);
+    const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (bar) bar.content = dark ? "#0e111b" : "#fcfdff";
+  }, [dark, colorTheme]);
 
   useEffect(() => {
     const lightCss = scopeCustomThemeCss(customThemeCss.light, "light");
@@ -194,6 +178,7 @@ export function ThemeProvider({
 
   const value = {
     theme,
+    dark,
     colorTheme,
     customThemeCss,
     setTheme: (theme: ThemeMode) => {

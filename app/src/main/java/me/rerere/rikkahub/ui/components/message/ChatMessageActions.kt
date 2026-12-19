@@ -121,7 +121,7 @@ fun ColumnScope.ChatMessageActionButtons(
 
     FlowRow(
         modifier = plateModifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         val actionIconColor = ink.copy(alpha = style.iconAlpha)
@@ -132,8 +132,8 @@ fun ColumnScope.ChatMessageActionButtons(
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable { context.copyMessageToClipboard(message) }
-                .padding(8.dp)
-                .size(16.dp),
+                .padding(15.dp)
+                .size(18.dp),
             tint = actionIconColor
         )
 
@@ -149,8 +149,8 @@ fun ColumnScope.ChatMessageActionButtons(
                         onRegenerate()
                     }
                 }
-                .padding(8.dp)
-                .size(16.dp),
+                .padding(15.dp)
+                .size(18.dp),
             tint = actionIconColor
         )
 
@@ -184,8 +184,8 @@ fun ColumnScope.ChatMessageActionButtons(
                             }
                         }
                     )
-                    .padding(8.dp)
-                    .size(16.dp),
+                    .padding(15.dp)
+                    .size(18.dp),
                 tint = if (isAvailable) actionIconColor else actionIconColor.copy(alpha = 0.38f)
             )
 
@@ -203,8 +203,8 @@ fun ColumnScope.ChatMessageActionButtons(
                                 showTranslateDialog = true
                             }
                         )
-                        .padding(8.dp)
-                        .size(16.dp),
+                        .padding(15.dp)
+                        .size(18.dp),
                     tint = actionIconColor
                 )
             }
@@ -222,8 +222,8 @@ fun ColumnScope.ChatMessageActionButtons(
                         onOpenActionSheet()
                     }
                 )
-                .padding(8.dp)
-                .size(16.dp),
+                .padding(15.dp)
+                .size(18.dp),
             tint = actionIconColor
         )
 
@@ -244,7 +244,7 @@ fun ColumnScope.ChatMessageActionButtons(
                 style = MaterialTheme.typography.labelSmall,
                 color = ink.copy(alpha = style.timeAlpha),
                 maxLines = 1,
-                // The icons bring their own 8dp padding; the time needs it only against a plate edge.
+                // The icons bring their own padding; the time needs it only against a plate edge.
                 modifier = if (style.plated) Modifier.padding(end = 10.dp) else Modifier,
             )
         }

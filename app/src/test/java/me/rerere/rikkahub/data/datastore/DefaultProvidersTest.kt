@@ -25,6 +25,14 @@ class DefaultProvidersTest {
     }
 
     @Test
+    fun `keyless Pollinations is an enabled image provider by default`() {
+        val provider = DEFAULT_PROVIDERS.single { it.id == DEFAULT_POLLINATIONS_IMAGE_PROVIDER_ID }
+        assertTrue(provider.enabled)
+        assertEquals(ProviderCategory.INTERNATIONAL, provider.category())
+        assertEquals("pollinations-classic-sana", provider.models.single().modelId)
+    }
+
+    @Test
     fun `every default provider is assigned an explicit category`() {
         // Guard for the grouped provider page: a built-in that nobody mapped would silently
         // fall into the "其他" bucket, which is reserved for user-added providers.

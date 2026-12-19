@@ -14,6 +14,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
@@ -51,7 +52,9 @@ import me.rerere.hugeicons.stroke.AiBrain01
 import me.rerere.hugeicons.stroke.AiEditing
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.AutoCompactionThresholdMode
+import me.rerere.rikkahub.data.datastore.DEFAULT_AUTO_MODEL_ID
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.pages.setting.termux.SettingTermuxViewModel
 import me.rerere.rikkahub.ui.pages.setting.termux.TimeoutInput
@@ -60,6 +63,7 @@ import me.rerere.rikkahub.ui.components.ai.ReasoningButton
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.components.ui.SettingSlider
 import me.rerere.rikkahub.ui.components.ui.parseIntInRange
 import me.rerere.rikkahub.ui.components.ui.snapToInt
@@ -125,6 +129,9 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
+            AutoRoutingStatus(settings = settings)
+        }
+        item {
             ModelSettingItem(
                 title = stringResource(R.string.setting_model_page_chat_model),
                 description = stringResource(R.string.setting_model_page_chat_model_desc),
@@ -185,6 +192,41 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         item {
             GenerationLimitsSettingItem()
         }
+    }
+}
+
+/** Visible status for the smart Auto router, including the setup path when it has no candidates. */
+@Composable
+private fun AutoRoutingStatus(settings: Settings) {
+    val navController = LocalNavController.current
+    val eligibleCount = remember(settings.providers) {
+        settings.providers
+            .filter { it.enabled }
+            .flatMap { it.models }
+            .filter { it.type == ModelType.CHAT && it.id != DEFAULT_AUTO_MODEL_ID }
+            .distinctBy { it.id }
+            .size
+    }
+    CardGroup(title = { Text(stringResource(R.string.setting_model_page_auto_routing_title)) }) {
+        item(
+            headlineContent = {
+                Text(
+                    if (eligibleCount == 0) {
+                        stringResource(R.string.setting_model_page_auto_routing_empty)
+                    } else {
+                        stringResource(R.string.setting_model_page_auto_routing_ready, eligibleCount)
+                    }
+                )
+            },
+            supportingContent = {
+                Text(stringResource(R.string.setting_model_page_auto_routing_desc))
+            },
+            trailingContent = {
+                TextButton(onClick = { navController.navigate(Screen.SettingProvider) }) {
+                    Text(stringResource(R.string.setting_model_page_auto_routing_setup))
+                }
+            },
+        )
     }
 }
 

@@ -23,7 +23,8 @@ export function useCurrentModel(): UseCurrentModelResult {
     }
 
     for (const provider of settings.providers) {
-      const model = provider.models.find((item) => item.id === currentModelId);
+      if (!provider.enabled) continue;
+      const model = provider.models.find((item) => item.id === currentModelId && item.type === "CHAT");
       if (model) {
         return {
           currentModel: model,

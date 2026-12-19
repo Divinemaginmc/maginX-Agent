@@ -68,6 +68,7 @@ import me.rerere.locallm.litert.LiteRtCatalog
 import me.rerere.locallm.litert.LiteRtCatalogEntry
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.api.HuggingFaceModelSearch
+import me.rerere.rikkahub.maginid.MAGIN_AI_PROXY_BASE_URL
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
 import me.rerere.hugeicons.stroke.View
 import me.rerere.hugeicons.stroke.ViewOff
@@ -325,20 +326,35 @@ private fun ProviderConfigureOpenAI(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    var keyVisible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = provider.apiKey,
-        onValueChange = { onEdit(provider.copy(apiKey = it.trim())) },
-        label = { Text(stringResource(R.string.setting_provider_page_api_key)) },
-        modifier = Modifier.fillMaxWidth(),
-        maxLines = 3,
-        visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon = {
-            IconButton(onClick = { keyVisible = !keyVisible }) {
-                Icon(if (keyVisible) HugeIcons.ViewOff else HugeIcons.View, contentDescription = stringResource(if (keyVisible) R.string.accessibility_hide_password else R.string.accessibility_show_password))
-            }
-        },
-    )
+    val keyless = me.rerere.ai.provider.providers.openai.KeylessGateway.from(provider)
+    val throughMaginProxy = provider.baseUrl.startsWith(MAGIN_AI_PROXY_BASE_URL)
+    val configuredUrl = provider.baseUrl.trimEnd('/')
+    val hint = when {
+        throughMaginProxy -> R.string.provider_magin_proxy_note
+        keyless != null -> R.string.keyless_no_key
+        configuredUrl == "https://kilo.ai/v1" || configuredUrl == "https://kilo.ai" -> R.string.keyless_wrong_kilo
+        configuredUrl == "https://gen.pollinations.ai/v1" && provider.apiKey.isBlank() -> R.string.keyless_pollinations
+        else -> null
+    }
+    if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+        color = if (throughMaginProxy || keyless != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+
+    if (!throughMaginProxy) {
+        var keyVisible by remember { mutableStateOf(false) }
+        OutlinedTextField(
+            value = provider.apiKey,
+            onValueChange = { onEdit(provider.copy(apiKey = it.trim())) },
+            label = { Text(stringResource(R.string.setting_provider_page_api_key)) },
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 3,
+            visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { keyVisible = !keyVisible }) {
+                    Icon(if (keyVisible) HugeIcons.ViewOff else HugeIcons.View, contentDescription = stringResource(if (keyVisible) R.string.accessibility_hide_password else R.string.accessibility_show_password))
+                }
+            },
+        )
+    }
 
     OutlinedTextField(
         value = provider.baseUrl,

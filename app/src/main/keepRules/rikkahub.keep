@@ -134,3 +134,6 @@
 -keepclassmembers class me.rerere.rikkahub.shizuku.ShizukuUserService {
     public <init>(...);
 }
+
+# Scheduled work survives APK upgrades by fully qualified worker name.
+-keep class me.rerere.rikkahub.maginid.LocalBackupWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); }

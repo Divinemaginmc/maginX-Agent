@@ -33,7 +33,8 @@ fun buildMemoryTools(
             - Outdated/irrelevant record: `delete` + `id`
             Memories will automatically appear in the <memories> tag in later conversations.
             Do not store sensitive information (e.g., ethnicity, religion, sexual orientation, political views, sex life, criminal records).
-            You may store: preferred name, preferences, plans, work-related notes, chat style preferences, first chat time, etc.
+            You may store durable details the user explicitly shares: preferred name, language, response style, likes and dislikes, recurring interests, plans, work-related notes, and ongoing projects.
+            Keep one concise, evolving user-profile summary rather than a transcript or a record of every task. After a meaningful conversation, add only new lasting details or edit the existing summary; replace preferences that the user updates. Do not guess personal facts or store secrets, credentials, payment details, sensitive personal information, or private details about other people. Ask before saving sensitive information.
             Do not show memory content directly in the conversation unless the user explicitly asks.
             Today is ${LocalDate.now().toLocalString(true)}.
             Similar memories should be merged; prefer updating existing records.

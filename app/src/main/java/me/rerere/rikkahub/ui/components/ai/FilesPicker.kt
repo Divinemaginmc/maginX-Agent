@@ -54,7 +54,8 @@ import kotlinx.coroutines.Deferred
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Voice
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import me.rerere.hugeicons.stroke.Camera01
 import me.rerere.hugeicons.stroke.Codesandbox
 import me.rerere.hugeicons.stroke.ComputerTerminal01
@@ -150,7 +151,7 @@ internal fun FilesPicker(
 
             onStartVoiceMode?.let { start ->
                 BigIconTextButton(
-                    icon = { Icon(HugeIcons.Voice, contentDescription = null) },
+                    icon = { Image(painterResource(R.drawable.maginx_voice), null, Modifier.size(26.dp)) },
                     text = { Text(stringResource(R.string.chat_page_voice_title)) },
                     onClick = start,
                 )

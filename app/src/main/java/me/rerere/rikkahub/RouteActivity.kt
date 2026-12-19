@@ -47,14 +47,6 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import coil3.ImageLoader
-import coil3.compose.setSingletonImageLoaderFactory
-import coil3.gif.AnimatedImageDecoder
-import coil3.gif.GifDecoder
-import coil3.network.cachecontrol.CacheControlCacheStrategy
-import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import coil3.request.crossfade
-import coil3.svg.SvgDecoder
 import com.dokar.sonner.Toaster
 import com.dokar.sonner.rememberToasterState
 import kotlinx.serialization.Serializable
@@ -65,6 +57,8 @@ import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 import me.rerere.rikkahub.data.db.MigrationState
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
+import me.rerere.rikkahub.maginid.MaginAuthCallback
+import me.rerere.rikkahub.maginid.MaginEmailProof
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -96,9 +90,8 @@ import me.rerere.rikkahub.ui.pages.extensions.PromptPage
 import me.rerere.rikkahub.ui.pages.extensions.QuickMessagesPage
 import me.rerere.rikkahub.ui.pages.extensions.skills.SkillDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.skills.SkillsPage
-import me.rerere.rikkahub.ui.pages.gettingstarted.GETTING_STARTED_SEEN_KEY
 import me.rerere.rikkahub.ui.pages.gettingstarted.GettingStartedPage
-import me.rerere.rikkahub.ui.pages.gettingstarted.hasConfiguredModel
+import me.rerere.rikkahub.ui.pages.gettingstarted.ShizukuFirstLaunchPrompt
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
@@ -147,7 +140,6 @@ import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import me.rerere.rikkahub.utils.resolveInitialChatStack
-import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
 import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
@@ -168,7 +160,6 @@ class RouteActivity : ComponentActivity() {
         const val EXTRA_OPEN_WEBVIEW_CONTENT = "open_webview_content"
     }
 
-    private val okHttpClient by inject<OkHttpClient>()
     private val settingsStore by inject<SettingsStore>()
     private var navStack: MutableList<NavKey>? = null
     private val pendingIntents = ArrayDeque<Intent>()
@@ -203,24 +194,6 @@ class RouteActivity : ComponentActivity() {
         }
         setContent {
             RikkahubTheme {
-                @OptIn(coil3.annotation.ExperimentalCoilApi::class)
-                setSingletonImageLoaderFactory { context ->
-                    ImageLoader.Builder(context)
-                        .crossfade(true)
-                        .components {
-                            add(OkHttpNetworkFetcherFactory(
-                                callFactory = { okHttpClient },
-                                cacheStrategy = { CacheControlCacheStrategy() },
-                            ))
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                add(AnimatedImageDecoder.Factory())
-                            } else {
-                                add(GifDecoder.Factory())
-                            }
-                            add(SvgDecoder.Factory(scaleToDensity = true))
-                        }
-                        .build()
-                }
                 AppRoutes()
             }
         }
@@ -262,7 +235,9 @@ class RouteActivity : ComponentActivity() {
             if (backStack.lastOrNull() != destination) backStack.add(destination)
             intent.removeExtra(EXTRA_OPEN_WEBVIEW_CONTENT)
         }
-        val destination = when (intent.action) {
+        val maginCallback = intent.dataString?.takeIf(MaginEmailProof::isCallbackUri)
+        if (maginCallback != null) MaginAuthCallback.publish(maginCallback)
+        val destination = if (maginCallback != null) Screen.Account else when (intent.action) {
             ACTION_TRANSLATE -> Screen.Translator
             Intent.ACTION_SEND -> Screen.ShareHandler(
                 text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(),
@@ -281,6 +256,15 @@ class RouteActivity : ComponentActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
     @Composable
     fun AppRoutes() {
+        LaunchedEffect(Unit) {
+            try {
+                me.rerere.rikkahub.maginid.MaginIdClient(applicationContext).current()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // An offline launch cannot verify identity. Never infer it from a nickname.
+            }
+        }
         val toastState = rememberToasterState()
         val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
         val tts = rememberCustomTtsState()
@@ -322,21 +306,6 @@ class RouteActivity : ComponentActivity() {
             }
         }
 
-        // First-run guide. The stock app opens into an empty chat with no model, no tools and
-        // no permissions — the usual "installed it, now what?" dead end. If the user has not
-        // seen this guide and still has no usable model, push the checklist on top of the
-        // initial chat so the very first screen a new install sees explains what to do.
-        // Gated on `!settings.init` so we wait for the real settings, and on a single-entry
-        // Chat stack so we never hijack a share / deep-link launch.
-        val gettingStartedSeen = remember { readBooleanPreference(GETTING_STARTED_SEEN_KEY, false) }
-        LaunchedEffect(settings.init) {
-            if (!gettingStartedSeen && !settings.init && !settings.hasConfiguredModel() &&
-                backStack.size == 1 && backStack.firstOrNull() is Screen.Chat
-            ) {
-                backStack.add(Screen.GettingStarted)
-            }
-        }
-
         SharedTransitionLayout {
             CompositionLocalProvider(
                 LocalNavController provides Navigator(backStack),
@@ -354,19 +323,26 @@ class RouteActivity : ComponentActivity() {
                     showCloseButton = true,
                 )
                 TTSController()
+                me.rerere.rikkahub.maginid.LocalWelcome()
+                ShizukuFirstLaunchPrompt(
+                    enabled = deepLinkConversationId == null &&
+                        (intent?.action == null || intent?.action == Intent.ACTION_MAIN),
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .semantics { testTagsAsResourceId = true }
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    NavDisplay(
+                    Column(Modifier.fillMaxSize()) {
+                        me.rerere.rikkahub.maginid.MaginAnnouncementsHost()
+                        NavDisplay(
                         backStack = backStack,
                         entryDecorators = listOf(
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator(),
                         ),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f),
                         onBack = { backStack.removeLastOrNull() },
                         transitionSpec = {
                             if (backStack.size == 1) fadeIn() togetherWith fadeOut()
@@ -407,12 +383,14 @@ class RouteActivity : ComponentActivity() {
                                 HistoryPage()
                             }
 
+                            entry<Screen.Library> { me.rerere.rikkahub.ui.pages.setting.LibraryPage() }
+                            entry<Screen.Account> { me.rerere.rikkahub.maginid.AccountPage() }
                             entry<Screen.Favorite> {
                                 FavoritePage()
                             }
 
                             entry<Screen.Assistant> {
-                                AssistantPage()
+                                me.rerere.rikkahub.ui.pages.setting.MaginPage()
                             }
 
                             entry<Screen.AssistantDetail> { key ->
@@ -517,7 +495,7 @@ class RouteActivity : ComponentActivity() {
                             }
 
                             entry<Screen.SettingSponsor> {
-                                SettingSponsorPage()
+                                SettingAboutPage() // Old saved destinations no longer open a donation screen.
                             }
 
                             entry<Screen.SettingSearch> {
@@ -630,7 +608,7 @@ class RouteActivity : ComponentActivity() {
                             }
 
                             entry<Screen.Extensions> {
-                                ExtensionsPage()
+                                me.rerere.rikkahub.ui.pages.setting.ExplorePage()
                             }
 
                             entry<Screen.QuickMessages> {
@@ -679,6 +657,7 @@ class RouteActivity : ComponentActivity() {
 
                         }
                     )
+                    }
                     if (BuildConfig.DEBUG) {
                         Text(
                             text = "[开发模式]",
@@ -741,6 +720,12 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object History : Screen
+
+    @Serializable
+    data object Library : Screen
+
+    @Serializable
+    data object Account : Screen
 
     @Serializable
     data object Favorite : Screen

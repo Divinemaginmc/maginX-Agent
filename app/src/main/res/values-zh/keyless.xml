@@ -1,0 +1,5 @@
+<resources>
+    <string name="keyless_title">免密模型</string>
+    <string name="keyless_summary">GrexLabs 与 Kilo 免费额度 · 可选自定义网关</string>
+    <string name="keyless_choose">选择</string>
+</resources>

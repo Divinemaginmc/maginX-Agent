@@ -513,7 +513,7 @@ private fun MessagePartsBlock(
                                         scope = AssistantAffectScope.USER,
                                         visual = true,
                                     ),
-                                    bubbleColor = MaterialTheme.colorScheme.primaryContainer.copy(
+                                    bubbleColor = MaterialTheme.colorScheme.secondaryContainer.copy(
                                         alpha = settings.displaySetting.bubbleOpacity,
                                     ),
                                     onClick = { onUserMessageClick?.invoke() },
@@ -542,7 +542,10 @@ private fun MessagePartsBlock(
                                         // 流式期间关掉高度动画：内容每个 token 都在长，
                                         // 动画每帧都要重测+插值，和自动跟随滚动抢帧。
                                         modifier = if (loading) Modifier else Modifier.animateContentSize(),
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(
+                                            topStart = 5.dp, topEnd = 22.dp,
+                                            bottomStart = 22.dp, bottomEnd = 22.dp,
+                                        ),
                                         color = if (settings.displaySetting.showAssistantBubble) {
                                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                                                 alpha = settings.displaySetting.bubbleOpacity,
@@ -551,7 +554,7 @@ private fun MessagePartsBlock(
                                             MaterialTheme.colorScheme.surface.copy(alpha = PHOTO_TEXT_PLATE_ALPHA)
                                         },
                                     ) {
-                                        Column(modifier = Modifier.padding(8.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                                             MarkdownBlock(
                                                 content = part.text.replaceRegexes(
                                                     assistant = assistant,
@@ -811,11 +814,11 @@ private fun UserMessageBubble(
     val collapsed = showToggle && !expanded
     Surface(
         modifier = Modifier.animateContentSize(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 5.dp),
         color = bubbleColor,
         onClick = onClick,
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             Box(
                 modifier = Modifier
                     .clipToBounds()

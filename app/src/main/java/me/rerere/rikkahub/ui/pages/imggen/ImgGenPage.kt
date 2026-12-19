@@ -87,6 +87,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.providers.openai.PollinationsClassic
 import me.rerere.ai.ui.ImageAspectRatio
 import me.rerere.common.android.appTempFolder
 import me.rerere.hugeicons.HugeIcons
@@ -250,7 +251,9 @@ private fun ImageGenScreen(
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var showTemplatesSheet by remember { mutableStateOf(false) }
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val templatesSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     LaunchedEffect(error) {
         error?.let { errorMessage ->
@@ -310,6 +313,7 @@ private fun ImageGenScreen(
             referenceImages = referenceImages,
             settings = settings,
             onShowSettings = { showSettingsSheet = true },
+            onShowTemplates = { showTemplatesSheet = true },
             modifier = Modifier
         )
     }
@@ -325,6 +329,13 @@ private fun ImageGenScreen(
             onDismiss = { showSettingsSheet = false }
         )
     }
+    if (showTemplatesSheet) {
+        ImageTemplatesBottomSheet(
+            vm = vm,
+            sheetState = templatesSheetState,
+            onDismiss = { showTemplatesSheet = false },
+        )
+    }
 }
 
 @Composable
@@ -335,6 +346,7 @@ private fun InputBar(
     referenceImages: List<String>,
     settings: Settings,
     onShowSettings: () -> Unit,
+    onShowTemplates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -371,6 +383,12 @@ private fun InputBar(
                 onRemove = vm::removeReferenceImage
             )
         }
+
+        FilterChip(
+            selected = false,
+            onClick = onShowTemplates,
+            label = { Text("AAA prompt templates") },
+        )
 
         OutlinedTextField(
             value = prompt,
@@ -797,6 +815,65 @@ private fun ImageGalleryScreen(
     }
 }
 
+@Composable
+private fun ImageTemplatesBottomSheet(
+    vm: ImgGenVM,
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 680.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .imePadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("AAA image prompt starters", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Replace bracketed details with your idea. “4K look” is a style cue; final resolution depends on your selected image model.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            imagePromptTemplates.forEach { template ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            vm.updatePrompt(template.prompt)
+                            onDismiss()
+                        },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            template.category,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(template.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            template.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsBottomSheet(
@@ -808,6 +885,11 @@ private fun SettingsBottomSheet(
     sheetState: SheetState,
     onDismiss: () -> Unit
 ) {
+    val pollinationsKeylessSelected = settings.providers.any { provider ->
+        provider.models.any {
+            it.id == settings.imageGenerationModelId && it.modelId == PollinationsClassic.MODEL_ID
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -837,6 +919,7 @@ private fun SettingsBottomSheet(
                     onlyIcon = false,
                     onSelect = { model ->
                         scope.launch {
+                            if (model.modelId == PollinationsClassic.MODEL_ID) vm.updateNumberOfImages(1)
                             vm.settingsStore.update { oldSettings ->
                                 oldSettings.copy(imageGenerationModelId = model.id)
                             }
@@ -847,13 +930,20 @@ private fun SettingsBottomSheet(
 
             FormItem(
                 label = { Text(stringResource(R.string.imggen_page_generation_count)) },
-                description = { Text(stringResource(R.string.imggen_page_generation_count_desc)) }
+                description = {
+                    Text(stringResource(if (pollinationsKeylessSelected)
+                        R.string.imggen_page_pollinations_rate_limit else R.string.imggen_page_generation_count_desc))
+                }
             ) {
-                OutlinedNumberInput(
-                    value = numberOfImages,
-                    onValueChange = vm::updateNumberOfImages,
-                    modifier = Modifier.width(120.dp)
-                )
+                if (pollinationsKeylessSelected) {
+                    Text("1", style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    OutlinedNumberInput(
+                        value = numberOfImages,
+                        onValueChange = vm::updateNumberOfImages,
+                        modifier = Modifier.width(120.dp)
+                    )
+                }
             }
 
             FormItem(

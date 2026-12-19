@@ -36,6 +36,6 @@ class SettingsReadBackCoverageTest {
 
     @Test
     fun `dynamic color is read back from its key`() {
-        assertEquals(true, source.contains("dynamicColor = preferences[DYNAMIC_COLOR] != false"))
+        assertEquals(true, source.contains("dynamicColor = preferences[DYNAMIC_COLOR] == true"))
     }
 }

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Velocity · Android test signing</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:510px;padding:28px 20px 56px;background:#0e111b;color:#f1f4ff;font:16px/1.5 system-ui,sans-serif}header{display:flex;gap:12px;align-items:center;letter-spacing:-.4px}header img{width:42px}small{color:#92aeff;margin-left:auto;font-size:11px;letter-spacing:1.5px}h1{font-size:32px;line-height:1.12;letter-spacing:-1.35px;margin:34px 0 14px}h2{font-size:19px;letter-spacing:-.5px;margin:0 0 10px}p{color:#b6c0d7;margin:10px 0 18px}section{background:#191f30;padding:18px;border-radius:22px;margin:16px 0}section p{font-size:14px}button,.save{display:block;background:#92aeff;color:#142659;text-align:center;font:600 15px/1.4 system-ui;padding:13px 12px;width:100%;border:0;border-radius:16px;cursor:pointer;text-decoration:none}button:disabled{opacity:.6}a{color:#abc2ff;text-underline-offset:4px}code{font-size:13px;overflow-wrap:anywhere}section button{background:#273652;color:#dce7ff;margin:8px 0}footer{font-size:13px;color:#a5afc6;margin-top:22px}summary{cursor:pointer}textarea{width:100%;color:inherit;background:#111726;border-radius:12px;padding:8px}#notice{color:#b5ceff;font-size:14px}strong{color:#e2ebff}label{display:flex;gap:10px;align-items:center;font-size:14px}input{height:22px;width:22px;flex:none;accent-color:#92aeff}[hidden]{display:none!important}#clear{background:none;color:#ffb7b7}button:active{transform:scale(.98)}
+</style></head>
+<body><header><img src="data:image/webp;base64,ORB_DATA" alt=""><b>maginx-Agent</b><small>VELOCITY</small></header>
+<h1>Android test signing</h1>
+<div id="intro"><p>Create a key for your first Velocity APK. Future updates must use this same key.</p>
+<section><h2>Before you start</h2><p>Use your own phone. This file works offline. It generates a new key here, without sending it anywhere. Only you can save it.</p><p><strong>Already have a Velocity key?</strong> Use your backup instead. Replacing the key breaks updates.</p><p>This is for the separate test app only. Never use a production key.</p></section>
+<button id="generate">Create my test key</button>
+<section><details><summary>Resume with a saved backup</summary>
+<p>Choose only the encrypted velocity.p12 created here. This reads its public certificate locally. You still need the password you saved separately.</p>
+<button id="resume">Choose my .p12 file</button><input type="file" id="file" hidden>
+</details></section></div>
+<div id="notice" role="status"></div>
+<div id="setup" hidden>
+<section id="first"><h2>1 · Back up both parts</h2><p>Keep the password in a password manager and the encrypted file in a separate safe place. Check that the file downloaded before leaving this tab.</p>
+<button data-copy="password">Copy backup password</button>
+<a id="backup" class="save" download="velocity.p12">Save encrypted .p12 file</a>
+<p>Keep this page open. Reloading will erase the values from this tab.</p>
+<label><input id="saved" type="checkbox">I saved the password and the .p12 file.</label></section>
+<div id="steps" hidden>
+<section><h2>2 · Add two GitHub secrets</h2><p>Open <a target="_blank" rel="noopener noreferrer" href="https://github.com/Divinemaginmc/maginX-Agent/settings/secrets/actions">Actions secrets</a> in a new tab. Tap <strong>New repository secret</strong> for each item. Paste the name and its value, then tap <strong>Add secret</strong>. Do not use environment secrets.</p>
+<code>PERF_KEYSTORE_BASE64</code><button data-copy="key">Copy encrypted key value</button><br>
+<code>PERF_PASSWORD</code><button data-copy="password">Copy password value</button><p id="restored" hidden>Use the original password from your password manager for this secret.</p></section>
+<section><h2>3 · Pin the public certificate</h2><p>Open <a target="_blank" rel="noopener noreferrer" href="https://github.com/Divinemaginmc/maginX-Agent/settings/variables/actions">Actions variables</a>. Tap <strong>New repository variable</strong>. This is a variable, not a secret.</p>
+<code>PERF_CERT_SHA256</code><button data-copy="pin">Copy certificate fingerprint</button>
+<details><summary>View public fingerprint</summary><code id="pin"></code></details></section>
+<section><h2>4 · Finish</h2><p>Clear your clipboard history. Return to Arena and say <strong>Signing configured</strong>. Do not send any keys, passwords or screenshots of secret values.</p><button id="clear">Clear this page</button></section>
+</div></div>
+<footer>For Divinemaginmc/maginX-Agent only. GitHub Actions can use repository secrets in trusted builds. Restrict repository write access. This page does not sign you into GitHub or read your account.</footer>
+<script>/* FORGE */</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const values = Object.create(null);
+const random = size => crypto.getRandomValues(new Uint8Array(size));
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
+const binary = bytes => String.fromCharCode(...new Uint8Array(bytes));
+async function create() {
+  const {pki,asn1,pkcs12,md} = forge;
+  const keys = await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:3072,
+    publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  const secret = pki.privateKeyFromAsn1(asn1.fromDer(binary(await crypto.subtle.exportKey('pkcs8',keys.privateKey))));
+  const cert = pki.createCertificate();
+  cert.publicKey = pki.setRsaPublicKey(secret.n,secret.e);
+  cert.serialNumber = '01'+hex(random(16));
+  const now=Date.now();
+  cert.validity.notBefore=new Date(now-86400000);
+  cert.validity.notAfter=new Date(now+10000*86400000);
+  const subject=[{name:'commonName',value:'Maginx Velocity Test'}];
+  cert.setSubject(subject);cert.setIssuer(subject);
+  cert.setExtensions([{name:'basicConstraints',cA:false},{name:'keyUsage',digitalSignature:true}]);
+  cert.sign(secret, md.sha256.create());
+  const password=hex(random(24));
+  const pfx=pkcs12.toPkcs12Asn1(secret,[cert],password,{algorithm:'aes256',count:20000,saltSize:16,friendlyName:'velocity'});
+  const der=asn1.toDer(pfx).getBytes();
+  values.key=btoa(der);values.password=password;
+  values.pin=md.sha256.create().update(asn1.toDer(pki.certificateToAsn1(cert)).getBytes()).digest().toHex();
+  byId('pin').textContent=values.pin;
+  byId('backup').href=URL.createObjectURL(new Blob([Uint8Array.from(der,c=>c.charCodeAt(0))],{type:'application/x-pkcs12'}));
+}
+byId('resume').onclick=()=>byId('file').click();
+byId('file').onchange=async function(){
+  const file=this.files[0];if(!file)return;
+  byId('generate').disabled=true;
+  try {
+    if(file.size>16384)throw Error();
+    // Only this tool's PKCS12 layout: read the public cert, never decrypt the
+    // private key. apksigner validates the password and identity in CI.
+    const der=binary(await file.arrayBuffer());
+    const {asn1,pki,md}=forge;
+    const content=ci=>asn1.fromDer(ci.value[1].value[0].value);
+    const safe=content(asn1.fromDer(der).value[1]);
+    const certBag=content(safe.value[0]).value[0];
+    const keyBag=content(safe.value[1]).value[0];
+    if(asn1.derToOid(keyBag.value[0].value)!==pki.oids.pkcs8ShroudedKeyBag)throw Error();
+    const bytes=certBag.value[1].value[0].value[1].value[0].value;
+    const cert=pki.certificateFromAsn1(asn1.fromDer(bytes));
+    if(cert.subject.getField('CN').value!=='Maginx Velocity Test'||!cert.verify(cert))throw Error();
+    values.pin=md.sha256.create().update(bytes).digest().toHex();
+    values.key=btoa(der);
+    byId('pin').textContent=values.pin;
+    byId('intro').hidden=byId('first').hidden=true;
+    document.querySelectorAll('[data-copy=password]').forEach(el=>el.hidden=true);
+    byId('setup').hidden=byId('steps').hidden=byId('restored').hidden=false;
+    byId('notice').textContent='Backup loaded. Continue using your original password.';
+  } catch {
+    byId('notice').textContent='Choose the original .p12 file saved by this tool.';
+    byId('generate').disabled=false;
+  } finally {this.value=''}
+};
+byId('generate').onclick=async function(){
+  this.disabled=true;byId('resume').disabled=true;
+  byId('notice').textContent='Creating your private test identity…';
+  try {
+    await create();
+    byId('intro').hidden=true;byId('setup').hidden=false;byId('notice').textContent='';
+  } catch {
+    this.disabled=false;byId('resume').disabled=false;byId('notice').textContent='Could not create the key. Open the standalone page in an up-to-date Chrome browser using HTTPS or a local file with Web Crypto enabled.';
+  }
+};
+byId('saved').onchange=function(){byId('steps').hidden=!this.checked};
+for(const button of document.querySelectorAll('[data-copy]')){
+  const label=button.textContent;
+  button.onclick=async function copy(){
+    const value=values[button.dataset.copy];if(!value)return;
+    try{await navigator.clipboard.writeText(value)}catch{
+      const field=document.createElement('textarea');field.readOnly=true;field.value=value;
+      button.after(field);field.select();field.setSelectionRange(0,value.length);
+      let copied=false;try{copied=document.execCommand('copy')}catch{}
+      if(!copied){button.textContent='Select all and copy below. Tap to hide.';button.onclick=()=>{field.remove();button.textContent=label;button.onclick=copy};return;}
+      field.remove();
+    }
+    button.textContent='Copied';setTimeout(()=>button.textContent=label,1800);
+  };
+}
+byId('clear').onclick=()=>{
+  URL.revokeObjectURL(byId('backup').href);
+  for(const name of Object.keys(values))delete values[name];
+  byId('setup').remove();byId('notice').textContent='Cleared. Close this tab and clear your clipboard history.';
+};
+</script></body></html>

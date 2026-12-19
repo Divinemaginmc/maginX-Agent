@@ -1083,7 +1083,8 @@ class DoctorChecks(
             val provs = settings.providers
             val configured = provs.count { p ->
                 when (p) {
-                    is me.rerere.ai.provider.ProviderSetting.OpenAI -> p.apiKey.isNotBlank()
+                    is me.rerere.ai.provider.ProviderSetting.OpenAI -> p.apiKey.isNotBlank() ||
+                        (p.enabled && p.models.isNotEmpty() && me.rerere.ai.provider.providers.openai.KeylessGateway.from(p) != null)
                     is me.rerere.ai.provider.ProviderSetting.Google -> p.apiKey.isNotBlank()
                     is me.rerere.ai.provider.ProviderSetting.Claude -> p.apiKey.isNotBlank()
                     is me.rerere.ai.provider.ProviderSetting.AICore -> p.enabled  // on-device, no API key

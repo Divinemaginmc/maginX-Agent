@@ -1,0 +1,15 @@
+<resources>
+    <string name="maginx_local">端末内 AI</string>
+    <string name="maginx_local_detail">対応モデルを端末内で実行します。エンジンを選んでダウンロードを管理できます。</string>
+    <string name="maginx_cloud">オンライン AI</string>
+    <string name="maginx_cloud_detail">選択したオンラインサービスにメッセージを送信します。</string>
+    <string name="maginx_providers">プロバイダーを選択</string>
+    <string name="maginx_minimize">最小化</string>
+    <string name="maginx_expand">音声モードを展開</string>
+    <string name="maginx_models">モデル</string>
+    <string name="maginx_voice">音声</string>
+    <string name="maginx_appearance">外観</string>
+    <string name="maginx_memory">メモリ</string>
+    <string name="maginx_workspaces">ワークスペース</string>
+    <string name="maginx_history_error">チャットを読み込めません</string>
+</resources>

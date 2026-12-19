@@ -20,6 +20,17 @@ internal const val TOOL_CATALOG_MAX_SEARCH_RESULTS = 8
 internal const val TOOL_CATALOG_MAX_OPEN_PER_CALL = 4
 internal const val TOOL_CATALOG_MAX_ACTIVE_SCHEMAS = 6
 internal const val TOOL_CATALOG_MAX_SUMMARY_CHARS = 180
+internal const val PROVIDER_MAX_TOOL_COUNT = 128
+// Reserve room for tool_search/tool_open and up to six activated schemas when auto-cataloguing.
+internal const val AUTO_CATALOG_TOOL_COUNT_THRESHOLD = PROVIDER_MAX_TOOL_COUNT - 12
+
+/** Auto-catalog MCP schemas before the request approaches the provider's hard tool limit. */
+internal fun shouldAutoCatalogMcp(localToolCount: Int, mcpToolCount: Int): Boolean =
+    mcpToolCount > 0 && localToolCount + mcpToolCount > AUTO_CATALOG_TOOL_COUNT_THRESHOLD
+
+/** Enforce the common provider limit while preserving the original tool order. */
+internal fun limitProviderTools(tools: List<Tool>): List<Tool> =
+    if (tools.size <= PROVIDER_MAX_TOOL_COUNT) tools else tools.take(PROVIDER_MAX_TOOL_COUNT)
 
 /**
  * How tools are surfaced to the model.

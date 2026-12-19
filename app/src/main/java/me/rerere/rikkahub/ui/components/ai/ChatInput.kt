@@ -1,9 +1,9 @@
 package me.rerere.rikkahub.ui.components.ai
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.PaddingValues
+import me.rerere.hugeicons.stroke.Mic01
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.Screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -18,38 +18,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,14 +55,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -77,34 +70,25 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
-import androidx.compose.ui.window.DialogProperties
-import com.dokar.sonner.ToastType
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
-import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.asr.ASRStatus
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
-import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.ArrowUp02
 import me.rerere.hugeicons.stroke.Cancel01
-import me.rerere.hugeicons.stroke.Fullscreen
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
-import me.rerere.rikkahub.data.datastore.resolveChatModel
+import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.datastore.getQuickMessagesOfAssistant
 import me.rerere.rikkahub.data.files.FilesManager
-import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.service.MessageQueueState
 import me.rerere.rikkahub.service.QueuedMessage
@@ -112,26 +96,15 @@ import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionContext
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionItem
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionList
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
-import me.rerere.rikkahub.ui.components.ui.AutoAIIconFill
-import me.rerere.rikkahub.ui.components.ui.CleanInputPaddingMaxDp
-import me.rerere.rikkahub.ui.components.ui.CleanInputPaddingMinDp
-import me.rerere.rikkahub.ui.components.ui.KeepScreenOn
 import me.rerere.rikkahub.ui.components.ui.cleanPanelFill
 import me.rerere.rikkahub.ui.components.ui.cleanPanelOutline
-import me.rerere.rikkahub.ui.components.ui.permission.PermissionManager
-import me.rerere.rikkahub.ui.components.ui.permission.PermissionRecordAudio
-import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.components.ui.rikkaGlassStyle
-import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalSettings
-import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.ChatInputState
-import me.rerere.rikkahub.utils.SoundEffectPlayer
 import org.koin.compose.koinInject
 import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
-import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 
 @Composable
@@ -140,13 +113,15 @@ fun ChatInput(
     loading: Boolean,
     settings: Settings,
     hazeState: HazeState,
-    onUpdateAssistant: (Assistant) -> Unit,
-    enableSearch: Boolean,
-    conversationChatModelId: Uuid? = null,
-    onUpdateChatModel: (Model) -> Unit,
-    onUpdateModelReasoningLevel: (Model, ReasoningLevel) -> Unit,
-    onUpdateSearchMode: (SearchMode) -> Unit,
-    onUpdateSearchService: (Int) -> Unit,
+    inputFocus: FocusRequester,
+    currentModel: Model?,
+    onSetup: () -> Unit,
+    newChat: Boolean,
+    agentMode: Boolean = true,
+    onAgentModeChange: (Boolean) -> Unit = {},
+    searchEnabled: Boolean = false,
+    onUpdateSearchMode: (SearchMode) -> Unit = {},
+    onUpdateSearchService: (Int) -> Unit = {},
     onMoreClick: () -> Unit,
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -165,19 +140,21 @@ fun ChatInput(
     voiceState: VoiceSessionState = VoiceSessionState(),
     onStopVoiceMode: () -> Unit = {},
 ) {
-    val toaster = LocalToaster.current
-    val assistant = settings.getCurrentAssistant()
-    val effectiveChatModel = settings.resolveChatModel(conversationChatModelId, assistant.id)
-
+    // A fresh install can still resolve the disabled upstream "Auto" id. Don't offer it
+    // as a usable selection or clear a draft while setup is incomplete.
+    val effectiveChatModel = remember(currentModel, settings.providers) {
+        currentModel?.takeIf { model ->
+            model.type == ModelType.CHAT &&
+                model.findProvider(settings.providers, checkOverwrite = false)?.enabled == true
+        }
+    }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    // A single horizontal bar: it stays a pill while it only carries a one-line draft, and relaxes
-    // into the regular input box the moment it is focused or grows (attachments, multi-line text).
     var isFocused by remember { mutableStateOf(false) }
-    var isFullScreen by remember { mutableStateOf(false) }
 
     fun sendMessage() {
+        if (settings.init && !loading) return
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
         val interject = onInterjectClick
@@ -185,6 +162,7 @@ fun ChatInput(
             loading && state.isEmpty() -> onCancelClick()
             // 生成中且有内容：插话（并入当前回合），而不是排进 MessageQueue。
             loading && interject != null -> interject()
+            !loading && effectiveChatModel == null -> onSetup()
             else -> onSendClick()
         }
     }
@@ -195,88 +173,20 @@ fun ChatInput(
         if (loading && state.isEmpty()) onCancelClick() else onLongSendClick()
     }
 
-    val asr = LocalASRState.current
-    val asrState by asr.state.collectAsState()
-    val hapticFeedback = LocalHapticFeedback.current
-    val soundEffectPlayer: SoundEffectPlayer = koinInject()
-    LaunchedEffect(Unit) {
-        soundEffectPlayer.preload(R.raw.asr_start, R.raw.asr_stop)
-    }
-    val asrPermission = rememberPermissionState(PermissionRecordAudio)
-    PermissionManager(permissionState = asrPermission)
-    var asrBaseText by remember { mutableStateOf("") }
-    LaunchedEffect(asrState.status) {
-        when (asrState.status) {
-            ASRStatus.Listening -> {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                soundEffectPlayer.play(R.raw.asr_start)
-            }
+    val nav = LocalNavController.current
 
-            ASRStatus.Stopping -> {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                soundEffectPlayer.play(R.raw.asr_stop)
-            }
-
-            else -> {}
-        }
-    }
-    LaunchedEffect(asrState.errorMessage) {
-        asrState.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
-            toaster.show(message = message, type = ToastType.Error)
-        }
-    }
-
-    val onAsrClick: () -> Unit = {
-        when (asrState.status) {
-            ASRStatus.Listening -> asr.stop()
-            ASRStatus.Idle, ASRStatus.Error -> {
-                if (!asrPermission.allRequiredPermissionsGranted) {
-                    asrPermission.requestPermissions()
-                } else {
-                    asrBaseText = state.textContent.text.toString()
-                    asr.start { transcript ->
-                        val spacer =
-                            if (asrBaseText.isBlank() || transcript.isBlank()) "" else " "
-                        state.setMessageText(asrBaseText + spacer + transcript)
-                    }
-                }
-            }
-
-            ASRStatus.Connecting, ASRStatus.Stopping -> {}
-        }
-    }
-
-    // Collapsed = a one-line pill. It opens into a taller multi-line box as soon as it is focused,
-    // carries attachments, or holds a multi-line draft.
-    val naturallyExpanded = isFocused ||
-        state.messageContent.isNotEmpty() ||
-        state.textContent.text.contains('\n')
-    // Clean layout (DisplaySetting.cleanLayout, off by default) keeps the open two-row box all the
-    // time: full-width field on top, tools underneath, "+" moved to the right next to send.
+    // Keep the text field in one stable slot. No measuring or reparenting as focus changes.
     val cleanLayout = settings.displaySetting.cleanLayout
-    val useGlass = !cleanLayout || settings.displaySetting.cleanLayoutGlass
-    val expanded = cleanLayout || naturallyExpanded
-    // Animate the corner along with the layout change below, so the pill does not snap between
-    // its 28dp and 16dp radii while the bar is growing. Clean layout is always open and uses a
-    // smaller, flatter 14dp card.
-    val containerCorner by animateDpAsState(
-        targetValue = when {
-            cleanLayout -> 14.dp
-            expanded -> 16.dp
-            else -> 28.dp
-        },
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "chatInputCorner",
-    )
-    val containerShape = RoundedCornerShape(containerCorner)
-    // Clean layout non-glass branch: a flat card with a hairline (Kelivo-style). Fill and rim come
-    // from the shared clean-panel helpers, so the header above is made of exactly the same pair.
-    // The opacity slider scales both materials: the flat fill directly, the glass tint through
-    // rikkaGlassStyle's tintStrength (0 = clear, 1 = the recipe's own tint).
+    val useGlass = if (cleanLayout) settings.displaySetting.cleanLayoutGlass else settings.displaySetting.enableBlurEffect
     val darkTheme = LocalDarkMode.current
     val cleanOpacity = if (cleanLayout) settings.displaySetting.cleanLayoutBottomOpacity else 1f
-    val cleanCardColor = cleanPanelFill(cleanOpacity)
-    val cleanCardOutline = cleanPanelOutline(darkTheme)
+    val colors = MaterialTheme.colorScheme
+    val cardColor = if (cleanLayout) cleanPanelFill(cleanOpacity) else colors.surfaceContainerHigh
+    val outline = when {
+        cleanLayout -> cleanPanelOutline(darkTheme)
+        isFocused -> colors.primary.copy(alpha = 0.56f)
+        else -> colors.outlineVariant
+    }
 
     Surface(
         color = Color.Transparent,
@@ -285,7 +195,10 @@ fun ChatInput(
             modifier = modifier
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = if (cleanLayout) 12.dp else 24.dp)
+                .fillMaxWidth()
+                .wrapContentWidth()
+                .widthIn(max = 788.dp)
+                .padding(horizontal = if (cleanLayout) 12.dp else 16.dp)
                 .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -296,378 +209,126 @@ fun ChatInput(
                 onFinishEdit = onFinishEditQueuedMessage,
                 onResume = onResumeMessageQueue,
             )
-            // Fixed glass — the bar is the app's primary control surface, so it keeps the glass
-            // material regardless of the blur preference (same recipe as the drawer's cards).
-            // Fixed glass — the bar is the app's primary control surface, so it keeps the glass
-            // material regardless of the blur preference (same recipe as the drawer's cards).
-            // Clean layout keeps its 14dp flat card geometry, and can toggle between liquid
-            // glass and a flat solid card via DisplaySetting.cleanLayoutGlass.
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(containerShape)
-                    .then(
-                        if (useGlass) {
-                            Modifier.hazeGlass(
-                                input = HazeInput.Sources(hazeState),
-                                style = rikkaGlassStyle(
-                                    containerShape,
-                                    blurRadius = 12.dp,
-                                    depth = 0.4f,
-                                    tintStrength = cleanOpacity,
-                                ),
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
-                shape = containerShape,
-                tonalElevation = 0.dp,
-                color = if (useGlass) Color.Transparent else cleanCardColor,
-                border = if (useGlass) null else BorderStroke(1.dp, cleanCardOutline),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Column(
-                    // Extra inset so the round buttons stay clear of the capsule's edge; the
-                    // middle (text) column gives up that space instead.
-                    modifier = if (cleanLayout) {
-                        // Vertical inset is the user's call (DisplaySetting.cleanLayoutBottomPadding,
-                        // 0..24dp). It only grows the card; the field and the buttons keep their place.
-                        Modifier.padding(
-                            horizontal = 14.dp,
-                            vertical = settings.displaySetting.cleanLayoutBottomPadding
-                                .coerceIn(CleanInputPaddingMinDp, CleanInputPaddingMaxDp).dp,
+                val modeChangeEnabled = !loading && !voiceState.isActive
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Row(
+                        modifier = Modifier.padding(start = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = !agentMode,
+                            onClick = { onAgentModeChange(false) },
+                            enabled = modeChangeEnabled,
+                            label = { Text(stringResource(R.string.chat_mode_normal)) },
                         )
-                    } else {
-                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    },
-                    verticalArrangement = Arrangement.spacedBy(if (cleanLayout) 6.dp else 2.dp)
-                ) {
-                    if (voiceState.phase != VoicePhase.Off) {
-                        VoiceModeRow(
-                            state = voiceState,
-                            onStop = onStopVoiceMode,
-                            onRetry = { onStartVoiceMode?.invoke() },
+                        FilterChip(
+                            selected = agentMode,
+                            onClick = { onAgentModeChange(true) },
+                            enabled = modeChangeEnabled,
+                            label = { Text(stringResource(R.string.chat_mode_agent)) },
                         )
-                        androidx.compose.material3.HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
-                    }
-                    if (state.messageContent.isNotEmpty()) {
-                        MediaFileInputRow(state = state)
-                    }
-
-                    // One composition, two arrangements: as a pill the buttons flank the one-line
-                    // field, and once the bar opens (focus / attachments / multi-line draft) the
-                    // field takes the full width with the buttons on a row underneath it, the way
-                    // the input was laid out before it became a pill.
-                    //
-                    // The two arrangements go through ONE custom layout instead of an if/else on
-                    // purpose: an if/else moves the field to a different composition slot, and a
-                    // moved field is re-created, which drops the focus that had just arrived - the
-                    // bar flashed open and shut the moment it was tapped.
-                    val moreButton: @Composable () -> Unit = {
-                        // Attachments / tools / workspace panel (the bar's "drawer").
-                        ActionIconButton(onClick = onMoreClick) {
-                            Icon(
-                                imageVector = HugeIcons.Add01,
-                                contentDescription = stringResource(R.string.more_options)
-                            )
-                        }
-                    }
-                    val searchButton: @Composable () -> Unit = {
                         SearchPickerButton(
-                            enableSearch = enableSearch,
+                            enableSearch = searchEnabled,
                             settings = settings,
-                            model = effectiveChatModel,
                             onUpdateSearchMode = onUpdateSearchMode,
                             onUpdateSearchService = onUpdateSearchService,
+                            model = effectiveChatModel,
                         )
                     }
-                    ChatInputBar(
-                        expanded = expanded,
-                        modifier = Modifier.fillMaxWidth(),
-                        left = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                if (!cleanLayout) moreButton()
+                    Text(
+                        text = stringResource(
+                            if (agentMode) R.string.chat_mode_agent_description
+                            else R.string.chat_mode_normal_description
+                        ),
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (voiceState.phase != VoicePhase.Off) {
+                    VoiceModeRow(
+                        state = voiceState,
+                        onStop = onStopVoiceMode,
+                        onRetry = { onStartVoiceMode?.invoke() },
+                    )
+                }
+                if (state.messageContent.isNotEmpty()) {
+                    MediaFileInputRow(state = state)
+                }
 
-                                // Model, with thinking depth on the same entry. The name is capped so a
-                                // long id cannot push the field off the pill; the sheet shows the full one.
-                                ModelReasoningChip(
-                                    settings = settings,
-                                    assistant = assistant,
-                                    conversationChatModelId = conversationChatModelId,
-                                    expanded = expanded,
-                                    onUpdateChatModel = onUpdateChatModel,
-                                    onUpdateModelReasoningLevel = onUpdateModelReasoningLevel,
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (useGlass) {
+                                Modifier.hazeGlass(
+                                    input = HazeInput.Sources(hazeState),
+                                    style = rikkaGlassStyle(
+                                        RoundedCornerShape(32.dp),
+                                        blurRadius = 12.dp,
+                                        depth = 0.4f,
+                                        tintStrength = cleanOpacity,
+                                    ),
                                 )
-
-                                // Clean layout groups the tools on the left: model, then search.
-                                if (cleanLayout) searchButton()
-                            }
-                        },
-                        center = {
-                            TextInputRow(
-                                state = state,
-                                completionProviders = completionProviders,
-                                onSendMessage = { sendMessage() },
-                                onFocusChanged = { isFocused = it },
-                                // The pill is one line. A wrapping placeholder makes the whole bar
-                                // two rows tall, which is what "在想什么？" did once the model name
-                                // sat beside it. Multiline returns as soon as the bar opens.
-                                singleLine = !expanded,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        },
-                        right = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                // Full screen only once the bar is open. The collapsed pill has no room,
-                                // and a double-tap on the field would steal word selection.
-                                if (naturallyExpanded) {
-                                    ActionIconButton(onClick = { isFullScreen = true }) {
-                                        Icon(
-                                            imageVector = HugeIcons.Fullscreen,
-                                            contentDescription = stringResource(R.string.text_area_fullscreen_edit),
-                                        )
-                                    }
-                                }
-
-                                if (!cleanLayout) searchButton()
-
-                                if (cleanLayout) moreButton()
-
-                                // One slot, two faces: the send arrow while there is something to send, the
-                                // microphone when the draft is empty and speech input is available. While
-                                // recording the microphone stays (the transcript itself would otherwise
-                                // flip the slot to "send" and strand the recording).
-                                val voiceAvailable =
-                                    !voiceState.isActive && (asrState.isAvailable || asrState.isRecording)
-                                when {
-                                    asrState.isRecording -> AsrButton(state = asrState, onClick = onAsrClick)
-
-                                    loading && state.isEmpty() -> SendButton(
-                                        loading = true,
-                                        empty = true,
-                                        onClick = { sendMessage() },
-                                        onLongClick = { sendMessageWithoutAnswer() },
-                                    )
-
-                                    !state.isEmpty() -> SendButton(
-                                        loading = loading,
-                                        empty = false,
-                                        onClick = { sendMessage() },
-                                        onLongClick = { sendMessageWithoutAnswer() },
-                                    )
-
-                                    voiceAvailable -> AsrButton(state = asrState, onClick = onAsrClick)
-
-                                    else -> SendButton(
-                                        loading = false,
-                                        empty = true,
-                                        onClick = { sendMessage() },
-                                        onLongClick = { sendMessageWithoutAnswer() },
-                                    )
-                                }
-                            }
-                        },
-                    )
-
-                    if (loading) {
-                        KeepScreenOn()
-                    }
-                }
-            }
-        }
-    }
-
-    if (isFullScreen) {
-        FullScreenEditor(state = state) {
-            isFullScreen = false
-        }
-    }
-}
-
-private val modelDateSuffix = Regex("""[-_](\d{8}|\d{4}-\d{2}-\d{2})$""")
-
-/** Drop a trailing build date (`-20250929`, `-2024-08-06`). Never invents a nickname. */
-internal fun compactModelLabel(name: String): String =
-    name.replace(modelDateSuffix, "").ifBlank { name }
-
-/**
- * One entry for the chat model and, when the model can reason, its thinking depth.
- * Collapsed, only the icon: the name was what wrapped a five-character hint onto two lines.
- * The name comes back once the bar opens and the field has its own row. The sheet is the model
- * list with the depth slider on top.
- */
-@Composable
-private fun ModelReasoningChip(
-    settings: Settings,
-    assistant: Assistant,
-    conversationChatModelId: Uuid? = null,
-    expanded: Boolean,
-    onUpdateChatModel: (Model) -> Unit,
-    onUpdateModelReasoningLevel: (Model, ReasoningLevel) -> Unit,
-) {
-    val model = settings.resolveChatModel(conversationChatModelId, assistant.id)
-    val effectiveModelId = model?.id
-    val showReasoning = model?.abilities?.contains(ModelAbility.REASONING) == true
-    val level = model?.reasoningLevel ?: assistant.reasoningLevel
-    val modelListState = rememberModelListState(
-        modelId = effectiveModelId,
-        providers = settings.providers,
-        type = ModelType.CHAT,
-    )
-    val fullName = model?.displayName?.takeIf { it.isNotBlank() }
-        ?: model?.modelId?.takeIf { it.isNotBlank() }
-    val label = fullName?.let(::compactModelLabel)?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.model_list_select_model)
-
-    // height() is the outer constraint, so Material's 48dp minimum touch target cannot grow the pill.
-    Surface(
-        onClick = { modelListState.open() },
-        modifier = Modifier.height(30.dp),
-        shape = CircleShape,
-        color = Color.Transparent,
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                if (model != null) {
-                    AutoAIIconFill(
-                        name = model.modelId.ifBlank { model.displayName },
-                        modifier = Modifier.size(20.dp),
-                        color = Color.Transparent,
-                        iconPadding = 2.dp,
-                    )
-                } else {
-                    Icon(
-                        imageVector = HugeIcons.Brain02,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (showReasoning && level.isEnabled) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface),
-                        contentAlignment = Alignment.Center,
+                            } else Modifier
+                        ),
+                    shape = RoundedCornerShape(32.dp),
+                    tonalElevation = 0.dp,
+                    color = if (useGlass) Color.Transparent else cardColor,
+                    shadowElevation = if (useGlass || cleanLayout) 0.dp else 3.dp,
+                    border = if (useGlass) null else BorderStroke(1.dp, outline),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        CompositionLocalProvider(
-                            LocalContentColor provides MaterialTheme.colorScheme.primary,
-                        ) {
-                            ReasoningIcon(level = level, modifier = Modifier.size(10.dp))
+                        ActionIconButton(onClick = onMoreClick) {
+                            Icon(HugeIcons.Add01, stringResource(R.string.more_options), Modifier.size(23.dp))
+                        }
+                        TextInputRow(
+                            modifier = Modifier.weight(1f),
+                            state = state,
+                            newChat = newChat,
+                            completionProviders = completionProviders,
+                            inputFocus = inputFocus,
+                            onSendMessage = { sendMessage() },
+                            onFocusChanged = { isFocused = it },
+                        )
+                        when {
+                            voiceState.isActive -> Surface(
+                                onClick = onStopVoiceMode,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(HugeIcons.Cancel01, stringResource(R.string.stop), Modifier.size(21.dp))
+                                }
+                            }
+                            !state.isEmpty() || state.isEditing() || loading -> SendButton(
+                                loading = loading,
+                                empty = state.isEmpty(),
+                                onClick = { sendMessage() },
+                                onLongClick = { sendMessageWithoutAnswer() },
+                            )
+                            else -> ActionIconButton(
+                                onClick = {
+                                    onStartVoiceMode?.invoke() ?: nav.navigate(Screen.SettingSpeech)
+                                },
+                            ) {
+                                Icon(HugeIcons.Mic01, stringResource(R.string.maginx_voice), Modifier.size(21.dp))
+                            }
                         }
                     }
                 }
             }
-            // Name only on the open bar. On the pill it stole the hint's line.
-            if (expanded) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 128.dp),
-                )
-            }
-        }
-    }
-
-    ModelListSheet(
-        state = modelListState,
-        onSelect = onUpdateChatModel,
-        header = {
-            AgentControlCard(
-                reasoningLevel = level,
-                showReasoning = showReasoning,
-                onUpdateReasoningLevel = {
-                    if (model != null) {
-                        onUpdateModelReasoningLevel(model, it)
-                    }
-                },
-            )
-        },
-    )
-}
-
-/**
- * Places the bar's three slots ([left], [center], [right]) either on one line - the buttons
- * flanking the field - or on two storeys with the field on top and the buttons underneath.
- *
- * This is a [Layout] rather than two branches of an `if`: switching branches would put the text
- * field in a different composition slot, re-creating it and losing the focus that just arrived,
- * so tapping the bar made it flash open and immediately close again.
- */
-@Composable
-private fun ChatInputBar(
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-    left: @Composable () -> Unit,
-    center: @Composable () -> Unit,
-    right: @Composable () -> Unit,
-) {
-    // The two arrangements differ in exactly two things: how wide the field is, and which row the
-    // button pair sits on. Animating between them means interpolating just those, and every child
-    // stays in the same composition slot, so the focus that triggered the switch survives it (an
-    // AnimatedContent / AnimatedVisibility wrapper would recreate the field and drop the focus —
-    // the bug this layout exists to avoid).
-    val progress by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "chatInputBarExpanded",
-    )
-    Layout(modifier = modifier, content = { left(); center(); right() }) { measurables, constraints ->
-        val gap = 4.dp.roundToPx()
-        val width = constraints.maxWidth
-        val loose = constraints.copy(minWidth = 0, maxWidth = width)
-        val leftPlaceable = measurables[0].measure(loose)
-        val rightPlaceable = measurables[2].measure(loose)
-
-        val p = progress.coerceIn(0f, 1f)
-        val collapsedCenterWidth =
-            (width - leftPlaceable.width - rightPlaceable.width - gap * 2).coerceAtLeast(0)
-        val centerWidth = lerp(collapsedCenterWidth.toFloat(), width.toFloat(), p).roundToInt()
-        val centerPlaceable = measurables[1].measure(
-            constraints.copy(minWidth = centerWidth, maxWidth = centerWidth)
-        )
-
-        val actionHeight = maxOf(leftPlaceable.height, rightPlaceable.height)
-        val collapsedHeight =
-            maxOf(leftPlaceable.height, centerPlaceable.height, rightPlaceable.height)
-        val expandedHeight = centerPlaceable.height + gap + actionHeight
-        val height = lerp(collapsedHeight.toFloat(), expandedHeight.toFloat(), p).roundToInt()
-
-        layout(width, height) {
-            // Collapsed: one row, everything centred on it. Expanded: the field owns the top row
-            // and the pair drops to the row below, each centred on that row's height.
-            val centerY = lerp((collapsedHeight - centerPlaceable.height) / 2f, 0f, p)
-            val leftY = lerp(
-                (collapsedHeight - leftPlaceable.height) / 2f,
-                (centerPlaceable.height + gap + (actionHeight - leftPlaceable.height) / 2f).toFloat(),
-                p,
-            )
-            val rightY = lerp(
-                (collapsedHeight - rightPlaceable.height) / 2f,
-                (centerPlaceable.height + gap + (actionHeight - rightPlaceable.height) / 2f).toFloat(),
-                p,
-            )
-            val centerX = lerp((leftPlaceable.width + gap).toFloat(), 0f, p)
-            centerPlaceable.place(centerX.roundToInt(), centerY.roundToInt())
-            leftPlaceable.place(0, leftY.roundToInt())
-            rightPlaceable.place(width - rightPlaceable.width, rightY.roundToInt())
         }
     }
 }
@@ -681,39 +342,27 @@ private fun SendButton(
     modifier: Modifier = Modifier,
 ) {
     val showStop = loading && empty
-    val containerColor = when {
-        showStop -> MaterialTheme.colorScheme.errorContainer
-        empty -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val contentColor = when {
-        showStop -> MaterialTheme.colorScheme.onErrorContainer
-        empty -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        else -> MaterialTheme.colorScheme.onPrimary
-    }
+    val colors = MaterialTheme.colorScheme
+    val fill = if (showStop) colors.error else colors.primary
+    val contentColor = if (showStop) colors.onError else colors.onPrimary
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(36.dp)
+            .size(42.dp)
             .testTag("chat_send_button")
             .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(fill.copy(alpha = if (empty) 0.58f else 0.85f), fill)))
             .combinedClickable(
                 enabled = showStop || !empty,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
     ) {
-        Surface(
-            modifier = Modifier.size(26.dp),
-            shape = CircleShape,
-            color = containerColor,
-            content = {},
-        )
         Icon(
             imageVector = if (showStop) HugeIcons.Cancel01 else HugeIcons.ArrowUp02,
             contentDescription = stringResource(if (showStop) R.string.stop else R.string.send),
             tint = contentColor,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(23.dp)
         )
     }
 }
@@ -721,11 +370,13 @@ private fun SendButton(
 @Composable
 private fun ActionIconButton(
     onClick: () -> Unit,
+    outlined: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(30.dp),
+        modifier = Modifier.size(38.dp),
+        border = if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         shape = CircleShape,
         tonalElevation = 0.dp,
         color = Color.Transparent,
@@ -738,26 +389,15 @@ private fun ActionIconButton(
     }
 }
 
-/** Short prompts cycled through for the empty bar, picked at random on every composition. */
-private val chatInputHints = listOf(
-    R.string.chat_input_hint_1,
-    R.string.chat_input_hint_2,
-    R.string.chat_input_hint_3,
-    R.string.chat_input_hint_4,
-    R.string.chat_input_hint_5,
-)
-
-@Composable
-private fun rememberChatInputHint(): Int = remember { chatInputHints.random() }
-
 @Composable
 private fun TextInputRow(
+    newChat: Boolean,
     state: ChatInputState,
     completionProviders: List<ChatCompletionProvider>,
     onSendMessage: () -> Unit,
     modifier: Modifier = Modifier,
     onFocusChanged: (Boolean) -> Unit = {},
-    singleLine: Boolean = false,
+    inputFocus: FocusRequester,
 ) {
     val settings = LocalSettings.current
     val assistant = settings.getCurrentAssistant()
@@ -847,13 +487,12 @@ private fun TextInputRow(
             )
         }
 
-        val hint = rememberChatInputHint()
-
         TextField(
             state = state.textContent,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("chat_input")
+                .focusRequester(inputFocus)
                 .then(
                     if (multilineDraft) Modifier
                         // An offscreen layer keeps the DstIn below from punching through whatever
@@ -881,13 +520,10 @@ private fun TextInputRow(
                 },
             shape = MaterialTheme.shapes.largeIncreased,
             placeholder = {
-                Text(stringResource(hint))
+                Text(stringResource(if (newChat) R.string.mx_ask else R.string.mx_reply), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
-            lineLimits = if (singleLine) {
-                TextFieldLineLimits.SingleLine
-            } else {
-                TextFieldLineLimits.MultiLine(maxHeightInLines = 5)
-            },
+            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 10.dp),
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 // Only show the Send action when there is something to send; otherwise let the
@@ -1085,75 +721,6 @@ private fun QuickMessageButton(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FullScreenEditor(
-    state: ChatInputState, onDone: () -> Unit
-) {
-    BasicAlertDialog(
-        onDismissRequest = {
-            onDone()
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .imePadding(),
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = 800.dp)
-                    .fillMaxHeight(0.9f),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .fillMaxSize(),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row {
-                        TextButton(
-                            onClick = {
-                                onDone()
-                            }) {
-                            Text(stringResource(R.string.chat_page_save))
-                        }
-                    }
-                    val receiveContentListener = rememberPasteLongTextAsFileListener(state)
-                    val hint = rememberChatInputHint()
-
-                    TextField(
-                        state = state.textContent,
-                        modifier = Modifier
-                            .padding(bottom = 2.dp)
-                            .fillMaxSize()
-                            .contentReceiver(receiveContentListener),
-                        shape = RoundedCornerShape(32.dp),
-                        placeholder = {
-                            Text(stringResource(hint))
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                        ),
-                        colors = TextFieldDefaults.colors().copy(
-                            unfocusedIndicatorColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                        ),
-                    )
                 }
             }
         }

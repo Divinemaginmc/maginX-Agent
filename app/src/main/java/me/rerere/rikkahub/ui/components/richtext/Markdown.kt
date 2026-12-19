@@ -85,12 +85,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -137,6 +135,7 @@ private val LATEX_BLOCK_LINE_BREAK_REGEX = Regex("""[ \t]*\r?\n[ \t]*""")
 
 // 预处理markdown内容
 private fun preProcess(content: String): String {
+    if ("\\(" !in content && "\\[" !in content) return content
     // 先找出所有代码块的位置
     val codeBlocks = mutableListOf<IntRange>()
     CODE_BLOCK_REGEX.findAll(content).forEach { match ->
@@ -238,7 +237,6 @@ private fun parseMarkdown(content: String): MarkdownParseResult {
     return MarkdownParseResult(preprocessed, astTree, astTree.containsHtml())
 }
 
-@OptIn(FlowPreview::class)
 @Composable
 fun MarkdownBlock(
     content: String,
@@ -246,23 +244,26 @@ fun MarkdownBlock(
     style: TextStyle = LocalTextStyle.current,
     onClickCitation: (String) -> Unit = {}
 ) {
-    var (data, setData) = remember { mutableStateOf(parseMarkdown(content)) }
-
-    // 监听内容变化，重新解析AST树
-    // 这里在后台线程解析AST树, 防止频繁更新的时候掉帧
+    val initial = remember { content }
+    var (data, setData) = remember { mutableStateOf(parseMarkdown(initial)) }
     val updatedContent by rememberUpdatedState(content)
+    // A ticker per mounted block also wakes up for completed history. Instead wait for
+    // changes, keep only the latest pending input during a parse, and always drain it.
     LaunchedEffect(Unit) {
-        snapshotFlow { updatedContent }
-            .distinctUntilChanged()
-            // 流式输出每个 token 都会推一次新文本，全量重解析 AST 是这条链路上最贵的
-            // CPU 活（长回复、多对话并行时直接体现为发热与掉帧）。80ms 的窗口把每秒
-            // 几十次解析合并成约 12 次；sample 只在窗口内有新值时才发射，窗口末尾
-            // 发射的也是最新值，所以尾部内容最多晚 80ms 渲染，不会丢字。
-            .sample(80)
-            .mapLatest { parseMarkdown(it) }
-            .catch { exception -> Log.e(TAG, "MarkdownBlock: failed to parse markdown", exception) }
-            .flowOn(Dispatchers.Default)
-            .collect { setData(it) }
+        var rendered = initial
+        snapshotFlow { updatedContent }.conflate().collect { source ->
+            if (source == rendered) return@collect
+            try {
+                val parsed = withContext(Dispatchers.Default) { parseMarkdown(source) }
+                setData(parsed)
+                rendered = source
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                Log.e(TAG, "MarkdownBlock: failed to parse markdown", error)
+            }
+            delay(64)
+        }
     }
 
     if (data.hasHtml) {
@@ -369,10 +370,16 @@ private fun MarkdownNode(
 
         // 标题
         MarkdownElementTypes.ATX_1, MarkdownElementTypes.ATX_2, MarkdownElementTypes.ATX_3, MarkdownElementTypes.ATX_4, MarkdownElementTypes.ATX_5, MarkdownElementTypes.ATX_6 -> {
+            val headingColor = when (node.type) {
+                MarkdownElementTypes.ATX_1 -> MaterialTheme.colorScheme.primary
+                MarkdownElementTypes.ATX_2 -> MaterialTheme.colorScheme.secondary
+                MarkdownElementTypes.ATX_3 -> MaterialTheme.colorScheme.tertiary
+                else -> LocalContentColor.current
+            }
             val style = HeaderStyle.fromMarkdownType(
                 type = node.type,
                 fontSizeRatio = LocalSettings.current.displaySetting.fontSizeRatio,
-            )
+            ).copy(color = headingColor)
             val headingPadding = HeaderStyle.verticalPadding(node.type)
             ProvideTextStyle(value = LocalTextStyle.current.merge(style)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -534,9 +541,14 @@ private fun MarkdownNode(
                     model = imageUrl,
                     contentDescription = altText,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .widthIn(min = 120.dp)
-                        .heightIn(min = 120.dp),
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 360.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(12.dp),
+                        ),
                 )
             }
         }

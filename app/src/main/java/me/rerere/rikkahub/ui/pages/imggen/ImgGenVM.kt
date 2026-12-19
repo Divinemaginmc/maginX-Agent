@@ -23,6 +23,7 @@ import kotlinx.serialization.Serializable
 import me.rerere.ai.provider.ImageEditParams
 import me.rerere.ai.provider.ImageGenerationParams
 import me.rerere.ai.provider.ProviderManager
+import me.rerere.ai.provider.providers.openai.PollinationsClassic
 import me.rerere.ai.ui.ImageAspectRatio
 import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.common.android.appTempFolder
@@ -200,7 +201,7 @@ class ImgGenVM(
                 val params = ImageGenerationParams(
                     model = model,
                     prompt = requestPrompt,
-                    numOfImages = _numberOfImages.value,
+                    numOfImages = if (model.modelId == PollinationsClassic.MODEL_ID) 1 else _numberOfImages.value,
                     aspectRatio = _aspectRatio.value,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies

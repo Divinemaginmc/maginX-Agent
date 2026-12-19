@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.hugeicons.stroke.ChartColumn
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -11,18 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AiMagic
-import me.rerere.hugeicons.stroke.Alert01
 import me.rerere.hugeicons.stroke.Bookshelf01
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.Clapping01
@@ -79,7 +74,16 @@ import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsHubStyle
-import me.rerere.rikkahub.data.datastore.isNotConfigured
+import me.rerere.rikkahub.data.datastore.getCurrentAssistant
+import me.rerere.rikkahub.ui.pages.gettingstarted.hasConfiguredModel
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextAlign
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -109,12 +113,11 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navController = LocalNavController.current
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val filesManager: FilesManager = koinInject()
     val context = LocalContext.current
 
     Scaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
+            androidx.compose.material3.CenterAlignedTopAppBar(
                 title = {
                     Text(text = stringResource(R.string.settings))
                 },
@@ -147,7 +150,10 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         containerColor = CustomColors.topBarColors.containerColor
     ) { innerPadding ->
         val hubStyle = settings.displaySetting.settingsHubStyle
-        val sections = remember(hubStyle) { settingsHubSections(hubStyle) }
+        val sections = remember(hubStyle) { settingsHubSections(hubStyle).mapNotNull { section ->
+            val remaining = section.items - relocatedItems
+            if (remaining.isEmpty()) null else section.copy(items = remaining)
+        } }
         val shareText = stringResource(R.string.setting_page_share_text)
         val shareLabel = stringResource(R.string.setting_page_share)
         val noShareApp = stringResource(R.string.setting_page_no_share_app)
@@ -157,21 +163,16 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
             contentPadding = innerPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (settings.isNotConfigured()) {
-                item {
-                    ProviderConfigWarningCard(navController)
-                }
+            item("account") {
+                me.rerere.rikkahub.ui.components.ui.BackupReminderCard(
+                    settings = settings, onClick = { navController.navigate(Screen.Backup) })
+                HubRow(R.string.mx_account, HugeIcons.Lock, Screen.Account)
+                me.rerere.rikkahub.maginid.BackupStatus()
+                HubRow(R.string.mx_usage, HugeIcons.ChartColumn, Screen.Stats)
             }
 
             sections.forEach { section ->
                 item(section.id.name) {
-                    // Files row needs live storage stats; compute only when that section is shown.
-                    val needsStorage = section.items.contains(SettingsHubItemId.FILES)
-                    val storageState by produceState(-1 to 0L, needsStorage) {
-                        if (needsStorage) {
-                            value = filesManager.countChatFiles()
-                        }
-                    }
                     CardGroup(
                         modifier = Modifier.padding(horizontal = 8.dp),
                         title = { Text(stringResource(section.titleRes(hubStyle))) },
@@ -181,61 +182,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                             val copy = def.copyFor(hubStyle)
                             val icon = hubItemIcon(itemId)
                             when (itemId) {
-                                SettingsHubItemId.FILES -> {
-                                    item(
-                                        onClick = { navController.navigate(Screen.SettingFiles) },
-                                        leadingContent = { Icon(icon, null) },
-                                        supportingContent = {
-                                            if (storageState.first == -1) {
-                                                Text(stringResource(R.string.calculating))
-                                            } else {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.setting_page_chat_storage_desc,
-                                                        storageState.first,
-                                                        storageState.second / 1024 / 1024.0
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        headlineContent = { Text(stringResource(copy.titleRes)) },
-                                    )
-                                }
                                 SettingsHubItemId.ABOUT -> {
                                     item(
                                         onClick = { navController.navigate(Screen.SettingAbout) },
                                         leadingContent = { Icon(icon, null) },
                                         supportingContent = {
                                             copy.descriptionRes?.let { Text(stringResource(it)) }
-                                        },
-                                        trailingContent = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                var showQQGroupSheet by remember { mutableStateOf(false) }
-                                                IconButton(onClick = { showQQGroupSheet = true }) {
-                                                    Icon(
-                                                        imageVector = TencentQQIcon,
-                                                        contentDescription = stringResource(R.string.accessibility_qq),
-                                                        tint = MaterialTheme.colorScheme.secondary
-                                                    )
-                                                }
-                                                if (showQQGroupSheet) {
-                                                    QQGroupBottomSheet(onDismiss = { showQQGroupSheet = false })
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        context.openUrl("https://discord.gg/9weBqxe5c4")
-                                                    }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = DiscordIcon,
-                                                        contentDescription = stringResource(R.string.accessibility_discord),
-                                                        tint = MaterialTheme.colorScheme.secondary
-                                                    )
-                                                }
-                                            }
                                         },
                                         headlineContent = { Text(stringResource(copy.titleRes)) },
                                     )
@@ -317,96 +269,4 @@ private fun hubItemIcon(id: SettingsHubItemId): ImageVector = when (id) {
     SettingsHubItemId.ABOUT -> HugeIcons.Clapping01
     SettingsHubItemId.SPONSOR -> HugeIcons.InLove
     SettingsHubItemId.SHARE -> HugeIcons.Share04
-}
-
-@Composable
-private fun ProviderConfigWarningCard(navController: Navigator) {
-    Card(
-        modifier = Modifier.padding(8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            horizontalAlignment = Alignment.End
-        ) {
-            ListItem(
-                supportingContent = {
-                    Text(stringResource(R.string.setting_page_config_api_desc))
-                },
-                leadingContent = {
-                    Icon(HugeIcons.Alert01, null)
-                },
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent
-                )
-            ) {
-                Text(stringResource(R.string.setting_page_config_api_title))
-            }
-
-            TextButton(
-                onClick = {
-                    navController.navigate(Screen.SettingProvider)
-                }
-            ) {
-                Text(stringResource(R.string.setting_page_config))
-            }
-        }
-    }
-}
-
-private data class QQGroup(
-    val name: String,
-    val key: String? = null,
-    val number: String? = null,
-    val icon: ImageVector = TencentQQIcon,
-)
-
-private val QQ_GROUPS = listOf(
-    QQGroup("RikkaHub 一群", "4POE46u9e_zoy1TkNfWdCvueR9CKFJdk"),
-    QQGroup("RikkaHub 二群", "Qsm0whzbPsm1UyNpR683ulLyMZ2Pqrw0"),
-    QQGroup("RikkaHub 三群", "Qc9oP-9tXioZeQEvEvI2_owWtBAIx3lS"),
-    QQGroup("抖音一群", number = "569655479852", icon = HugeIcons.Tiktok),
-)
-
-@Composable
-private fun QQGroupBottomSheet(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            QQ_GROUPS.forEach { group ->
-                ListItem(
-                    onClick = {
-                        if (group.number != null) {
-                            context.writeClipboardText(group.number)
-                            Toast.makeText(context, "群号已复制", Toast.LENGTH_SHORT).show()
-                        } else {
-                            context.joinQQGroup(group.key)
-                        }
-                        onDismiss()
-                    },
-                    supportingContent = group.number?.let { number ->
-                        { Text(number) }
-                    },
-                    leadingContent = {
-                        Icon(
-                            imageVector = group.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                    },
-                ) {
-                    Text(group.name)
-                }
-            }
-        }
-    }
 }
